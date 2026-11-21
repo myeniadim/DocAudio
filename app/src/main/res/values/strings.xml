@@ -42,6 +42,23 @@
     <string name="sheet_cancel">Cancel</string>
     <string name="sheet_save">Save note</string>
     <string name="note_saved">Note saved</string>
+    <string name="reader_notes">Notes</string>
+    <plurals name="notes_count">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
+    <string name="notes_filter_all">All %1$d</string>
+    <string name="notes_filter_text">Notes %1$d</string>
+    <string name="notes_filter_word">Words %1$d</string>
+    <string name="notes_filter_question">Questions %1$d</string>
+    <string name="notes_type_text">Text note</string>
+    <string name="notes_type_word">Word</string>
+    <string name="notes_type_question">Question</string>
+    <string name="notes_go_to">Go to sentence →</string>
+    <string name="notes_delete">Delete</string>
+    <string name="notes_empty">No notes yet. Select text in the reader to add one.</string>
+    <string name="notes_delete_title">Delete this note?</string>
+    <string name="notes_delete_message">“%1$s” will be removed from this book. This can’t be undone.</string>
     <string name="reader_language_description">Reading language</string>
     <string name="reader_language_missing">This voice is not installed on your device.</string>
     <string name="reader_sample_turkish">Yapay zeka destekli sesli kitap projesine hoş geldiniz. Bu sistem metinleri cümle düzeyinde analiz eder ve seslendirir. Herhangi bir cümleye doğrudan parmağınızla dokunarak oradan dinlemeye başlayabilirsiniz. Alt kısımdaki butonlar sayesinde cümleler arasında podcast gibi kolayca gezinebilirsiniz. Bir kelimeyi seçerek ona not ekleyebilirsiniz.</string>

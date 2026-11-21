@@ -1,5 +1,6 @@
 package com.msku.ceng.docaudio;
 
+import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
@@ -20,6 +21,9 @@ import android.widget.Button;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -68,6 +72,11 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     // Notes are stored per document; a sample text has its own key per language.
     private String documentKey = "";
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
+
+    // The colour marks of saved notes in the text, kept so they can be redrawn after the list changes them.
+    private final List<Object> noteSpans = new ArrayList<>();
+    private final ActivityResultLauncher<Intent> notesLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onNotesClosed);
 
     // A sentence boundary is end punctuation followed by whitespace, or a blank line.
     private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?])\\s+|\\n\\s*\\n");
@@ -127,6 +136,13 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         setupTapToRead();
 
         btnBack.setOnClickListener(v -> finish());
+        findViewById(R.id.btnNotes).setOnClickListener(v -> {
+            pauseReading();
+            Intent intent = new Intent(this, NotesActivity.class);
+            intent.putExtra(NotesActivity.EXTRA_DOC_KEY, currentDocumentKey());
+            intent.putExtra(NotesActivity.EXTRA_DOC_TITLE, txtDocTitle.getText().toString());
+            notesLauncher.launch(intent);
+        });
         btnLanguage.setText(readingLocale == TURKISH ? "TR" : "EN");
         btnLanguage.setOnClickListener(v -> switchLanguage());
 
@@ -213,6 +229,21 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         });
     }
 
+    // Back from the notes list: redraw the marks (notes may have been deleted) and jump to a chosen note.
+    private void onNotesClosed(ActivityResult result) {
+        Spannable text = (Spannable) txtBookText.getText();
+        for (Object span : noteSpans) text.removeSpan(span);
+        noteSpans.clear();
+        loadNotes();
+        Intent data = result.getData();
+        if (result.getResultCode() == RESULT_OK && data != null && data.hasExtra(NotesActivity.EXTRA_OFFSET)) {
+            int index = sentenceIndexAt(data.getIntExtra(NotesActivity.EXTRA_OFFSET, 0));
+            currentSentenceIndex = index;
+            highlightSentence(index);
+            showProgress(index + 1);
+        }
+    }
+
     private void loadNotes() {
         final String key = currentDocumentKey();
         dbExecutor.execute(() -> {
@@ -238,8 +269,9 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             case Note.TYPE_QUESTION: color = R.color.note_question_container; break;
             default: color = R.color.note_text_container; break;
         }
-        ((Spannable) shown).setSpan(new BackgroundColorSpan(ContextCompat.getColor(this, color)),
-                note.startOffset, note.endOffset, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        BackgroundColorSpan span = new BackgroundColorSpan(ContextCompat.getColor(this, color));
+        ((Spannable) shown).setSpan(span, note.startOffset, note.endOffset, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        noteSpans.add(span);
     }
 
     private void showSample() {
@@ -481,6 +513,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
 
         txtBookText.setTextIsSelectable(true);
         txtBookText.setHighlightColor(ContextCompat.getColor(this, R.color.note_vocab_container));
+        noteSpans.clear();
         txtBookText.setText(new SpannableString(text), TextView.BufferType.SPANNABLE);
         scrollView.scrollTo(0, 0);
         showProgress(0);

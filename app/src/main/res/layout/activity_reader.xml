@@ -69,6 +69,27 @@
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnNotes"
+            style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/reader_notes"
+            android:insetLeft="0dp"
+            android:insetTop="0dp"
+            android:insetRight="0dp"
+            android:insetBottom="0dp"
+            android:padding="0dp"
+            app:backgroundTint="@color/bg_surface"
+            app:cornerRadius="6dp"
+            app:icon="@drawable/ic_note"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconTint="@color/text_primary"
+            app:strokeColor="@color/border_default"
+            app:strokeWidth="2dp" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnLanguage"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
