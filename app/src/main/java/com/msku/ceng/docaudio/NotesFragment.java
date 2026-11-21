@@ -1,0 +1,166 @@
+package com.msku.ceng.docaudio;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** The Notes tab: the notes of every document, grouped by document, with type filters. */
+public class NotesFragment extends Fragment implements NoteListAdapter.Listener {
+
+    private static final String FILTER_ALL = "ALL";
+
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final List<Note> allNotes = new ArrayList<>();
+    private String filter = FILTER_ALL;
+
+    private TextView notesEmpty;
+    private TextView filterAll, filterText, filterWord, filterQuestion;
+    private NoteListAdapter adapter;
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        View view = inflater.inflate(R.layout.fragment_notes, container, false);
+        notesEmpty = view.findViewById(R.id.notesEmpty);
+        filterAll = view.findViewById(R.id.filterAll);
+        filterText = view.findViewById(R.id.filterText);
+        filterWord = view.findViewById(R.id.filterWord);
+        filterQuestion = view.findViewById(R.id.filterQuestion);
+
+        filterAll.setOnClickListener(v -> setFilter(FILTER_ALL));
+        filterText.setOnClickListener(v -> setFilter(Note.TYPE_TEXT));
+        filterWord.setOnClickListener(v -> setFilter(Note.TYPE_WORD));
+        filterQuestion.setOnClickListener(v -> setFilter(Note.TYPE_QUESTION));
+        view.findViewById(R.id.btnNotesSearch).setOnClickListener(v ->
+                Messages.show(view, R.string.search_soon, requireActivity().findViewById(R.id.bottomNav)));
+
+        RecyclerView list = view.findViewById(R.id.notesList);
+        list.setLayoutManager(new LinearLayoutManager(requireContext()));
+        adapter = new NoteListAdapter(this);
+        list.setAdapter(adapter);
+        refresh();
+        return view;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        load();
+    }
+
+    @Override
+    public void onDestroy() {
+        executor.shutdown();
+        super.onDestroy();
+    }
+
+    private void load() {
+        final Context app = requireContext().getApplicationContext();
+        executor.execute(() -> {
+            List<Note> notes = AppDatabase.get(app).noteDao().allWithText();
+            if (getActivity() == null) return;
+            requireActivity().runOnUiThread(() -> {
+                if (!isAdded()) return;
+                allNotes.clear();
+                allNotes.addAll(notes);
+                refresh();
+            });
+        });
+    }
+
+    private void setFilter(String newFilter) {
+        filter = newFilter;
+        refresh();
+    }
+
+    private int countOf(String type) {
+        int count = 0;
+        for (Note note : allNotes) {
+            if (type.equals(note.type)) count++;
+        }
+        return count;
+    }
+
+    private void refresh() {
+        filterAll.setText(getString(R.string.notes_filter_all, allNotes.size()));
+        filterText.setText(getString(R.string.notes_filter_text, countOf(Note.TYPE_TEXT)));
+        filterWord.setText(getString(R.string.notes_filter_word, countOf(Note.TYPE_WORD)));
+        filterQuestion.setText(getString(R.string.notes_filter_question, countOf(Note.TYPE_QUESTION)));
+        styleFilter(filterAll, FILTER_ALL);
+        styleFilter(filterText, Note.TYPE_TEXT);
+        styleFilter(filterWord, Note.TYPE_WORD);
+        styleFilter(filterQuestion, Note.TYPE_QUESTION);
+
+        // One heading per document, followed by its notes that pass the filter.
+        Map<String, List<Note>> byDocument = new LinkedHashMap<>();
+        for (Note note : allNotes) {
+            if (!FILTER_ALL.equals(filter) && !filter.equals(note.type)) continue;
+            List<Note> group = byDocument.get(note.docKey);
+            if (group == null) {
+                group = new ArrayList<>();
+                byDocument.put(note.docKey, group);
+            }
+            group.add(note);
+        }
+        List<Object> shown = new ArrayList<>();
+        for (List<Note> group : byDocument.values()) {
+            shown.add(new NoteListAdapter.Section(titleOf(group.get(0)), group.size()));
+            shown.addAll(group);
+        }
+        adapter.setItems(shown);
+        notesEmpty.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    // The built-in samples are named like in the library, whatever title the note was saved with.
+    private String titleOf(Note note) {
+        if (note.docKey.startsWith("sample-")) {
+            return getString(note.docKey.endsWith("-en") ? R.string.library_sample_english
+                    : R.string.library_sample_turkish);
+        }
+        return note.docTitle == null || note.docTitle.isEmpty() ? getString(R.string.library_untitled) : note.docTitle;
+    }
+
+    private void styleFilter(TextView chip, String type) {
+        chip.setBackgroundResource(type.equals(filter) ? R.drawable.bg_filter_selected : R.drawable.bg_filter_unselected);
+    }
+
+    // Opens the document the note belongs to, at the noted sentence.
+    @Override
+    public void onOpen(Note note) {
+        Intent intent = ReaderLauncher.forDocument(requireContext(), note.docKey);
+        intent.putExtra(ReaderActivity.EXTRA_JUMP_OFFSET, note.startOffset);
+        startActivity(intent);
+    }
+
+    @Override
+    public void onDelete(Note note) {
+        final Context app = requireContext().getApplicationContext();
+        NoteDialogs.confirmDelete(requireContext(), note, () -> executor.execute(() -> {
+            AppDatabase.get(app).noteDao().delete(note);
+            if (getActivity() != null) {
+                requireActivity().runOnUiThread(() -> {
+                    allNotes.remove(note);
+                    refresh();
+                });
+            }
+        }));
+    }
+}

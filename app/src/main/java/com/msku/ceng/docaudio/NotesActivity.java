@@ -1,17 +1,11 @@
 package com.msku.ceng.docaudio;
 
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.TextView;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -24,7 +18,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Lists the notes of one document. Tapping a note returns to the reader at that sentence. */
-public class NotesActivity extends AppCompatActivity {
+public class NotesActivity extends AppCompatActivity implements NoteListAdapter.Listener {
 
     public static final String EXTRA_DOC_KEY = "docKey";
     public static final String EXTRA_DOC_TITLE = "docTitle";
@@ -35,15 +29,14 @@ public class NotesActivity extends AppCompatActivity {
 
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
     private final List<Note> allNotes = new ArrayList<>();
-    private final List<Note> shownNotes = new ArrayList<>();
     private String filter = FILTER_ALL;
     private String docKey = "";
     private boolean changed = false;
+    private boolean resultSet = false;
 
     private TextView notesOverline, notesEmpty;
     private TextView filterAll, filterText, filterWord, filterQuestion;
-    private RecyclerView notesList;
-    private NoteAdapter adapter;
+    private NoteListAdapter adapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,9 +66,9 @@ public class NotesActivity extends AppCompatActivity {
         filterWord.setOnClickListener(v -> setFilter(Note.TYPE_WORD));
         filterQuestion.setOnClickListener(v -> setFilter(Note.TYPE_QUESTION));
 
-        notesList = findViewById(R.id.notesList);
+        RecyclerView notesList = findViewById(R.id.notesList);
         notesList.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new NoteAdapter();
+        adapter = new NoteListAdapter(this);
         notesList.setAdapter(adapter);
 
         loadNotes();
@@ -84,13 +77,11 @@ public class NotesActivity extends AppCompatActivity {
     @Override
     public void finish() {
         // Tell the reader to refresh its note marks when something was deleted.
-        if (changed && !isResultSet) {
+        if (changed && !resultSet) {
             setResult(RESULT_OK, new Intent());
         }
         super.finish();
     }
-
-    private boolean isResultSet = false;
 
     private void loadNotes() {
         dbExecutor.execute(() -> {
@@ -131,142 +122,42 @@ public class NotesActivity extends AppCompatActivity {
         styleFilter(filterWord, Note.TYPE_WORD);
         styleFilter(filterQuestion, Note.TYPE_QUESTION);
 
-        shownNotes.clear();
+        List<Object> shown = new ArrayList<>();
         for (Note note : allNotes) {
-            if (FILTER_ALL.equals(filter) || filter.equals(note.type)) shownNotes.add(note);
+            if (FILTER_ALL.equals(filter) || filter.equals(note.type)) shown.add(note);
         }
-        adapter.notifyDataSetChanged();
-        notesEmpty.setVisibility(shownNotes.isEmpty() ? View.VISIBLE : View.GONE);
+        adapter.setItems(shown);
+        notesEmpty.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private void styleFilter(TextView chip, String type) {
         chip.setBackgroundResource(type.equals(filter) ? R.drawable.bg_filter_selected : R.drawable.bg_filter_unselected);
     }
 
-    private void goTo(Note note) {
+    @Override
+    public void onOpen(Note note) {
         Intent result = new Intent();
         result.putExtra(EXTRA_OFFSET, note.startOffset);
-        isResultSet = true;
+        resultSet = true;
         setResult(RESULT_OK, result);
         finish();
     }
 
-    private void confirmDelete(Note note) {
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_delete_note, null);
-        String label = note.title != null && !note.title.isEmpty() ? note.title
-                : note.body != null && !note.body.isEmpty() ? note.body : note.quote;
-        if (label == null) label = "";
-        if (label.length() > 40) label = label.substring(0, 40) + "…";
-        ((TextView) view.findViewById(R.id.deleteMessage)).setText(getString(R.string.notes_delete_message, label));
-
-        AlertDialog dialog = new AlertDialog.Builder(this).setView(view).create();
-        dialog.getWindow().setBackgroundDrawableResource(R.drawable.bg_dialog);
-        view.findViewById(R.id.deleteCancel).setOnClickListener(v -> dialog.dismiss());
-        view.findViewById(R.id.deleteConfirm).setOnClickListener(v -> {
-            dialog.dismiss();
-            deleteNote(note);
-        });
-        dialog.show();
-    }
-
-    private void deleteNote(Note note) {
-        dbExecutor.execute(() -> {
+    @Override
+    public void onDelete(Note note) {
+        NoteDialogs.confirmDelete(this, note, () -> dbExecutor.execute(() -> {
             AppDatabase.get(this).noteDao().delete(note);
             runOnUiThread(() -> {
                 changed = true;
                 allNotes.remove(note);
                 refresh();
             });
-        });
+        }));
     }
 
     @Override
     protected void onDestroy() {
         dbExecutor.shutdown();
         super.onDestroy();
-    }
-
-    private class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.Holder> {
-
-        @NonNull
-        @Override
-        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            return new Holder(LayoutInflater.from(parent.getContext()).inflate(R.layout.item_note, parent, false));
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull Holder holder, int position) {
-            holder.bind(shownNotes.get(position));
-        }
-
-        @Override
-        public int getItemCount() {
-            return shownNotes.size();
-        }
-
-        class Holder extends RecyclerView.ViewHolder {
-            private final View card, bar;
-            private final ImageView icon;
-            private final TextView type, quote, title, body, goTo, delete;
-
-            Holder(@NonNull View itemView) {
-                super(itemView);
-                card = itemView.findViewById(R.id.noteCard);
-                bar = itemView.findViewById(R.id.noteBar);
-                icon = itemView.findViewById(R.id.noteIcon);
-                type = itemView.findViewById(R.id.noteType);
-                quote = itemView.findViewById(R.id.noteQuote);
-                title = itemView.findViewById(R.id.noteTitle);
-                body = itemView.findViewById(R.id.noteBody);
-                goTo = itemView.findViewById(R.id.noteGoTo);
-                delete = itemView.findViewById(R.id.noteDelete);
-            }
-
-            void bind(Note note) {
-                int background, accent, iconRes, label;
-                switch (note.type) {
-                    case Note.TYPE_WORD:
-                        background = R.drawable.bg_card_word;
-                        accent = R.color.note_vocab;
-                        iconRes = R.drawable.ic_word;
-                        label = R.string.notes_type_word;
-                        break;
-                    case Note.TYPE_QUESTION:
-                        background = R.drawable.bg_card_question;
-                        accent = R.color.note_question;
-                        iconRes = R.drawable.ic_question;
-                        label = R.string.notes_type_question;
-                        break;
-                    default:
-                        background = R.drawable.bg_card_text;
-                        accent = R.color.note_text;
-                        iconRes = R.drawable.ic_note;
-                        label = R.string.notes_type_text;
-                        break;
-                }
-                int accentColor = ContextCompat.getColor(itemView.getContext(), accent);
-                card.setBackgroundResource(background);
-                bar.setBackgroundColor(accentColor);
-                icon.setImageResource(iconRes);
-                type.setText(label);
-                type.setTextColor(accentColor);
-                goTo.setTextColor(accentColor);
-
-                quote.setText("“" + (note.sentence == null ? "" : note.sentence) + "”");
-                setOrHide(title, note.title);
-                setOrHide(body, note.body);
-
-                View.OnClickListener open = v -> goTo(note);
-                itemView.setOnClickListener(open);
-                goTo.setOnClickListener(open);
-                delete.setOnClickListener(v -> confirmDelete(note));
-            }
-
-            private void setOrHide(TextView view, String text) {
-                boolean has = text != null && !text.isEmpty();
-                view.setVisibility(has ? View.VISIBLE : View.GONE);
-                view.setText(has ? text : "");
-            }
-        }
     }
 }

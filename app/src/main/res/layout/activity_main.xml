@@ -1,80 +1,91 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_app"
+    android:orientation="vertical"
     tools:context=".MainActivity">
 
-    <TextView
-        android:id="@+id/textTitle"
-        android:layout_width="wrap_content"
+    <androidx.fragment.app.FragmentContainerView
+        android:id="@+id/fragmentContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@color/border_default" />
+
+    <!-- Bottom navigation: Library, Notes, Practice, Profile -->
+    <LinearLayout
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:fontFamily="@font/fraunces_family"
-        android:text="@string/app_name"
-        android:textColor="@color/text_primary"
-        android:textSize="40sp"
-        android:textStyle="bold"
-        app:layout_constraintBottom_toTopOf="@id/textTagline"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_chainStyle="packed" />
+        android:background="@color/bg_app"
+        android:orientation="horizontal"
+        android:padding="6dp">
 
-    <TextView
-        android:id="@+id/textTagline"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/main_tagline"
-        android:textColor="@color/text_secondary"
-        android:textSize="16sp"
-        app:layout_constraintBottom_toTopOf="@id/openDocumentButton"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/textTitle" />
+        <LinearLayout
+            android:id="@+id/navLibrary"
+            style="@style/DocAudio.NavItem">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/openDocumentButton"
-        android:layout_width="0dp"
-        android:layout_height="56dp"
-        android:layout_marginStart="32dp"
-        android:layout_marginTop="40dp"
-        android:layout_marginEnd="32dp"
-        android:text="@string/main_open_document"
-        android:textColor="@color/text_on_brand"
-        android:textSize="15sp"
-        android:textStyle="bold"
-        app:backgroundTint="@color/brand_primary"
-        app:cornerRadius="6dp"
-        app:layout_constraintBottom_toTopOf="@id/reader_button"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/textTagline"
-        app:strokeColor="@color/border_default"
-        app:strokeWidth="2dp" />
+            <ImageView
+                android:id="@+id/navLibraryIcon"
+                style="@style/DocAudio.NavIcon"
+                android:src="@drawable/ic_nav_library" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/reader_button"
-        style="@style/Widget.Material3.Button.OutlinedButton"
-        android:layout_width="0dp"
-        android:layout_height="56dp"
-        android:layout_marginStart="32dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="32dp"
-        android:text="@string/main_sample_text"
-        android:textColor="@color/text_primary"
-        android:textSize="15sp"
-        android:textStyle="bold"
-        app:backgroundTint="@color/bg_surface"
-        app:cornerRadius="6dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/openDocumentButton"
-        app:strokeColor="@color/border_default"
-        app:strokeWidth="2dp" />
+            <TextView
+                android:id="@+id/navLibraryLabel"
+                style="@style/DocAudio.NavLabel"
+                android:text="@string/tab_library" />
+        </LinearLayout>
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+        <LinearLayout
+            android:id="@+id/navNotes"
+            style="@style/DocAudio.NavItem">
+
+            <ImageView
+                android:id="@+id/navNotesIcon"
+                style="@style/DocAudio.NavIcon"
+                android:src="@drawable/ic_nav_notes" />
+
+            <TextView
+                android:id="@+id/navNotesLabel"
+                style="@style/DocAudio.NavLabel"
+                android:text="@string/tab_notes" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/navPractice"
+            style="@style/DocAudio.NavItem">
+
+            <ImageView
+                android:id="@+id/navPracticeIcon"
+                style="@style/DocAudio.NavIcon"
+                android:src="@drawable/ic_nav_practice" />
+
+            <TextView
+                android:id="@+id/navPracticeLabel"
+                style="@style/DocAudio.NavLabel"
+                android:text="@string/tab_practice" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/navProfile"
+            style="@style/DocAudio.NavItem">
+
+            <ImageView
+                android:id="@+id/navProfileIcon"
+                style="@style/DocAudio.NavIcon"
+                android:src="@drawable/ic_nav_profile" />
+
+            <TextView
+                android:id="@+id/navProfileLabel"
+                style="@style/DocAudio.NavLabel"
+                android:text="@string/tab_profile" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -25,4 +25,14 @@ public interface NoteDao {
 
     @Query("SELECT * FROM notes ORDER BY createdAt DESC")
     List<Note> all();
+
+    /** Notes with text of their own, for every document (highlights are not counted). */
+    @Query("SELECT * FROM notes WHERE type != 'HIGHLIGHT' ORDER BY docKey, startOffset")
+    List<Note> allWithText();
+
+    @Query("SELECT docKey AS docKey, COUNT(*) AS count FROM notes WHERE type != 'HIGHLIGHT' GROUP BY docKey")
+    List<DocCount> countsPerDocument();
+
+    @Query("SELECT * FROM notes WHERE addToPractice = 1 AND type != 'HIGHLIGHT'")
+    List<Note> practiceNotes();
 }

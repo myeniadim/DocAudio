@@ -1,42 +1,96 @@
 package com.msku.ceng.docaudio;
 
-import android.content.Intent;
-import android.net.Uri;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
-import android.widget.Button;
+import android.view.View;
+import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.activity.SystemBarStyle;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.fragment.app.Fragment;
 
+/** Hosts the four tabs (Library, Notes, Practice, Profile) behind a bottom navigation bar. */
 public class MainActivity extends AppCompatActivity {
 
-    private static final String[] SUPPORTED_MIME_TYPES = {"application/pdf", "text/plain"};
+    private static final String STATE_TAB = "tab";
 
-    private final ActivityResultLauncher<String[]> documentPicker =
-            registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::openDocument);
+    private static final int TAB_LIBRARY = 0;
+    private static final int TAB_NOTES = 1;
+    private static final int TAB_PRACTICE = 2;
+    private static final int TAB_PROFILE = 3;
+
+    private final int[] navItems = {R.id.navLibrary, R.id.navNotes, R.id.navPractice, R.id.navProfile};
+    private final int[] navLabels = {R.id.navLibraryLabel, R.id.navNotesLabel, R.id.navPracticeLabel,
+            R.id.navProfileLabel};
+
+    private int selectedTab = TAB_LIBRARY;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
+        // The cream background is light, so the status and navigation bar icons must be dark.
+        EdgeToEdge.enable(this,
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT));
         setContentView(R.layout.activity_main);
 
-        Button btnOpenDocument = findViewById(R.id.openDocumentButton);
-        btnOpenDocument.setOnClickListener(v -> documentPicker.launch(SUPPORTED_MIME_TYPES));
+        View root = findViewById(R.id.main);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
 
-        Button btnReader = findViewById(R.id.reader_button);
-        btnReader.setOnClickListener(v -> startActivity(new Intent(this, ReaderActivity.class)));
+        for (int i = 0; i < navItems.length; i++) {
+            final int tab = i;
+            findViewById(navItems[i]).setOnClickListener(v -> selectTab(tab));
+        }
+
+        if (savedInstanceState != null) {
+            selectedTab = savedInstanceState.getInt(STATE_TAB, TAB_LIBRARY);
+            styleNav();
+        } else {
+            selectTab(TAB_LIBRARY);
+        }
     }
 
-    private void openDocument(Uri uri) {
-        if (uri == null) {
-            return;
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_TAB, selectedTab);
+    }
+
+    private void selectTab(int tab) {
+        boolean sameTab = tab == selectedTab
+                && getSupportFragmentManager().findFragmentById(R.id.fragmentContainer) != null;
+        if (sameTab) return;
+        selectedTab = tab;
+        styleNav();
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.fragmentContainer, fragmentFor(tab))
+                .commit();
+    }
+
+    // The selected tab gets the brand-tinted bordered background and a bold label.
+    private void styleNav() {
+        for (int i = 0; i < navItems.length; i++) {
+            boolean selected = i == selectedTab;
+            findViewById(navItems[i]).setBackgroundResource(selected ? R.drawable.bg_nav_selected : 0);
+            ((TextView) findViewById(navLabels[i])).setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
         }
-        Intent intent = new Intent(this, ReaderActivity.class);
-        intent.setData(uri);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivity(intent);
+    }
+
+    private Fragment fragmentFor(int tab) {
+        switch (tab) {
+            case TAB_NOTES: return new NotesFragment();
+            case TAB_PRACTICE: return new PracticeFragment();
+            case TAB_PROFILE: return new ProfileFragment();
+            default: return new LibraryFragment();
+        }
     }
 }

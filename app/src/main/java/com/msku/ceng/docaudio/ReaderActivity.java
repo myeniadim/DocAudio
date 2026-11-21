@@ -1,11 +1,9 @@
 package com.msku.ceng.docaudio;
 
 import android.content.Intent;
-import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.provider.OpenableColumns;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
@@ -67,6 +65,16 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private static final Locale ENGLISH = Locale.US;
     private Locale readingLocale = TURKISH;
     private boolean isSample = false;
+
+    // Extras the library and the Notes tab use to open the reader.
+    /** "tr" or "en": which built-in sample to show (used when no document is given). */
+    public static final String EXTRA_SAMPLE_LANGUAGE = "sampleLanguage";
+    /** Character offset to jump to once the text is shown (from a note). */
+    public static final String EXTRA_JUMP_OFFSET = "jumpOffset";
+    /** Sentence index to continue from once the text is shown (from the library). */
+    public static final String EXTRA_RESUME_SENTENCE = "resumeSentence";
+    private int pendingOffset = -1;
+    private int pendingSentence = -1;
     private MaterialButton btnLanguage;
     private SelectionToolbar selectionToolbar;
 
@@ -144,17 +152,22 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             intent.putExtra(NotesActivity.EXTRA_DOC_TITLE, txtDocTitle.getText().toString());
             notesLauncher.launch(intent);
         });
+        Uri documentUri = getIntent().getData();
+        if (documentUri == null && "en".equals(getIntent().getStringExtra(EXTRA_SAMPLE_LANGUAGE))) {
+            readingLocale = ENGLISH;
+        }
+        pendingOffset = getIntent().getIntExtra(EXTRA_JUMP_OFFSET, -1);
+        pendingSentence = getIntent().getIntExtra(EXTRA_RESUME_SENTENCE, -1);
         btnLanguage.setText(readingLocale == TURKISH ? "TR" : "EN");
         btnLanguage.setOnClickListener(v -> switchLanguage());
 
-        Uri documentUri = getIntent().getData();
         if (documentUri != null) {
             documentKey = documentUri.toString();
-            txtDocTitle.setText(displayName(documentUri));
+            txtDocTitle.setText(Documents.displayName(this, documentUri, getString(R.string.reader_sample_title)));
             loadDocument(documentUri);
         } else {
             isSample = true;
-            txtDocTitle.setText(R.string.reader_sample_title);
+            txtDocTitle.setText(sampleTitle());
             showSample();
         }
 
@@ -290,6 +303,11 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         noteSpans.add(span);
     }
 
+    // The sample is named like in the library: Turkish sample or English sample.
+    private String sampleTitle() {
+        return getString(readingLocale == TURKISH ? R.string.library_sample_turkish : R.string.library_sample_english);
+    }
+
     private void showSample() {
         setText(getString(readingLocale == TURKISH ? R.string.reader_sample_turkish : R.string.reader_sample_english));
     }
@@ -308,25 +326,9 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         readingLocale = target;
         btnLanguage.setText(readingLocale == TURKISH ? "TR" : "EN");
         if (isSample) {
+            txtDocTitle.setText(sampleTitle());
             showSample();
         }
-    }
-
-    // The file name without its extension, or the sample title when the provider has no name.
-    private String displayName(Uri uri) {
-        try (Cursor cursor = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME},
-                null, null, null)) {
-            if (cursor != null && cursor.moveToFirst()) {
-                String name = cursor.getString(0);
-                if (name != null && !name.isEmpty()) {
-                    int dot = name.lastIndexOf('.');
-                    return dot > 0 ? name.substring(0, dot) : name;
-                }
-            }
-        } catch (RuntimeException ignored) {
-            // Fall back to the sample title below.
-        }
-        return getString(R.string.reader_sample_title);
     }
 
     private void showPlaying(boolean playing) {
@@ -534,6 +536,36 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         scrollView.scrollTo(0, 0);
         showProgress(0);
         loadNotes();
+        applyPendingJump();
+    }
+
+    // Opened from a note or from "continue listening": show that sentence without starting to read.
+    private void applyPendingJump() {
+        if (sentenceList.isEmpty() || (pendingOffset < 0 && pendingSentence < 0)) return;
+        int index = pendingOffset >= 0 ? sentenceIndexAt(pendingOffset)
+                : Math.min(pendingSentence, sentenceList.size() - 1);
+        pendingOffset = -1;
+        pendingSentence = -1;
+        currentSentenceIndex = index;
+        showProgress(index + 1);
+        // The text has not been laid out yet, so scroll once it has.
+        txtBookText.post(() -> highlightSentence(index));
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        saveProgress();
+    }
+
+    // Remembers where the reader stopped, so the library can offer to continue.
+    private void saveProgress() {
+        if (sentenceList.isEmpty()) return;
+        final String key = currentDocumentKey();
+        final int index = currentSentenceIndex;
+        final int count = sentenceList.size();
+        dbExecutor.execute(() -> AppDatabase.get(this).bookDao()
+                .saveProgress(key, index, count, System.currentTimeMillis()));
     }
 
     // Tapping a sentence starts reading from it. This is a gesture, not a link, so a long press
