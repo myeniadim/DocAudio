@@ -44,7 +44,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class ReaderActivity extends AppCompatActivity {
+public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Host {
 
     private TextView txtBookText, txtStatusInfo, txtDocTitle;
     private MaterialButton btnPlayPause;
@@ -64,6 +64,10 @@ public class ReaderActivity extends AppCompatActivity {
     private boolean isSample = false;
     private MaterialButton btnLanguage;
     private SelectionToolbar selectionToolbar;
+
+    // Notes are stored per document; a sample text has its own key per language.
+    private String documentKey = "";
+    private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
 
     // A sentence boundary is end punctuation followed by whitespace, or a blank line.
     private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?])\\s+|\\n\\s*\\n");
@@ -128,6 +132,7 @@ public class ReaderActivity extends AppCompatActivity {
 
         Uri documentUri = getIntent().getData();
         if (documentUri != null) {
+            documentKey = documentUri.toString();
             txtDocTitle.setText(displayName(documentUri));
             loadDocument(documentUri);
         } else {
@@ -157,16 +162,84 @@ public class ReaderActivity extends AppCompatActivity {
         });
     }
 
-    // Placeholder until the add-note sheet exists: shows what was chosen.
+    private String currentDocumentKey() {
+        return isSample ? "sample-" + (readingLocale == TURKISH ? "tr" : "en") : documentKey;
+    }
+
+    // A highlight is saved straight away; the other actions open the add-note sheet.
     private void onSelectionAction(SelectionToolbar.Action action, int start, int end, String text) {
-        int label;
-        switch (action) {
-            case HIGHLIGHT: label = R.string.selection_highlight; break;
-            case WORD: label = R.string.selection_word; break;
-            case QUESTION: label = R.string.selection_question; break;
-            default: label = R.string.selection_note; break;
+        if (sentenceList.isEmpty()) return;
+        int index = sentenceIndexAt(start);
+        String sentence = sentenceList.get(index);
+        boolean insideSentence = end <= sentenceEnds[index];
+        // A selection that spans sentences is quoted on its own instead of inside one sentence.
+        String quotedSentence = insideSentence ? sentence : text;
+        int markStart = insideSentence ? start - sentenceStarts[index] : -1;
+        int markEnd = insideSentence ? end - sentenceStarts[index] : -1;
+
+        if (action == SelectionToolbar.Action.HIGHLIGHT) {
+            Note note = new Note();
+            note.docKey = currentDocumentKey();
+            note.docTitle = txtDocTitle.getText().toString();
+            note.type = Note.TYPE_HIGHLIGHT;
+            note.startOffset = start;
+            note.endOffset = end;
+            note.quote = text;
+            note.sentence = sentence;
+            note.createdAt = System.currentTimeMillis();
+            saveNote(note);
+            return;
         }
-        Toast.makeText(this, getString(R.string.selection_chosen, getString(label), text), Toast.LENGTH_SHORT).show();
+
+        String type = action == SelectionToolbar.Action.WORD ? Note.TYPE_WORD
+                : action == SelectionToolbar.Action.QUESTION ? Note.TYPE_QUESTION : Note.TYPE_TEXT;
+        AddNoteSheet.newInstance(currentDocumentKey(), txtDocTitle.getText().toString(), type, start, end,
+                text, quotedSentence, index + 1, markStart, markEnd)
+                .show(getSupportFragmentManager(), "add-note");
+    }
+
+    @Override
+    public void onNoteReady(Note note) {
+        saveNote(note);
+    }
+
+    private void saveNote(Note note) {
+        dbExecutor.execute(() -> {
+            note.id = AppDatabase.get(this).noteDao().insert(note);
+            runOnUiThread(() -> {
+                applyNote(note);
+                Toast.makeText(this, R.string.note_saved, Toast.LENGTH_SHORT).show();
+            });
+        });
+    }
+
+    private void loadNotes() {
+        final String key = currentDocumentKey();
+        dbExecutor.execute(() -> {
+            List<Note> notes = AppDatabase.get(this).noteDao().forDocument(key);
+            runOnUiThread(() -> {
+                if (isDestroyed() || !key.equals(currentDocumentKey())) return;
+                for (Note note : notes) applyNote(note);
+            });
+        });
+    }
+
+    // Marks the noted text with the colour of its note type. Skipped when the text no longer matches.
+    private void applyNote(Note note) {
+        CharSequence shown = txtBookText.getText();
+        if (!(shown instanceof Spannable)) return;
+        if (note.startOffset < 0 || note.endOffset > shown.length() || note.endOffset <= note.startOffset) return;
+        if (note.quote != null
+                && !shown.subSequence(note.startOffset, note.endOffset).toString().equals(note.quote)) return;
+        int color;
+        switch (note.type) {
+            case Note.TYPE_HIGHLIGHT: color = R.color.reader_highlight; break;
+            case Note.TYPE_WORD: color = R.color.note_vocab_container; break;
+            case Note.TYPE_QUESTION: color = R.color.note_question_container; break;
+            default: color = R.color.note_text_container; break;
+        }
+        ((Spannable) shown).setSpan(new BackgroundColorSpan(ContextCompat.getColor(this, color)),
+                note.startOffset, note.endOffset, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private void showSample() {
@@ -411,6 +484,7 @@ public class ReaderActivity extends AppCompatActivity {
         txtBookText.setText(new SpannableString(text), TextView.BufferType.SPANNABLE);
         scrollView.scrollTo(0, 0);
         showProgress(0);
+        loadNotes();
     }
 
     // Tapping a sentence starts reading from it. This is a gesture, not a link, so a long press
@@ -468,6 +542,7 @@ public class ReaderActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         loader.shutdownNow();
+        dbExecutor.shutdown();
         if (selectionToolbar != null) {
             selectionToolbar.dismiss();
         }
