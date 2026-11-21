@@ -280,7 +280,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
                 && !shown.subSequence(note.startOffset, note.endOffset).toString().equals(note.quote)) return;
         int color;
         switch (note.type) {
-            case Note.TYPE_HIGHLIGHT: color = R.color.reader_highlight; break;
+            case Note.TYPE_HIGHLIGHT: color = R.color.mark_highlight; break;
             case Note.TYPE_WORD: color = R.color.note_vocab_container; break;
             case Note.TYPE_QUESTION: color = R.color.note_question_container; break;
             default: color = R.color.note_text_container; break;
@@ -574,7 +574,20 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         text.removeSpan(highlightSpan);
         text.setSpan(highlightSpan, sentenceStarts[targetIndex], sentenceEnds[targetIndex],
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        bringNoteMarksToFront(text);
         scrollToSentence(sentenceStarts[targetIndex]);
+    }
+
+    // The span added last is drawn on top. Notes are re-added after the reading highlight moves, so
+    // the colour of a note stays visible inside the sentence being read.
+    private void bringNoteMarksToFront(Spannable text) {
+        for (Object span : noteSpans) {
+            int start = text.getSpanStart(span);
+            int end = text.getSpanEnd(span);
+            if (start < 0 || end < 0) continue;
+            text.removeSpan(span);
+            text.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
     }
 
     private void clearHighlight() {

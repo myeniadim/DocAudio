@@ -18,6 +18,8 @@
     <color name="brand_container">#FFFFD9CE</color>
     <color name="brand_on_container">#FF7A1F08</color>
     <color name="reader_highlight">#FFFFE53B</color>
+    <!-- The reader's own highlight tool. Different from reader_highlight, which marks the sentence being read. -->
+    <color name="mark_highlight">#FFFFCB94</color>
     <color name="note_text">#FF086847</color>
     <color name="note_text_container">#FFC9F2E0</color>
     <color name="note_vocab">#FF1B5FB0</color>
