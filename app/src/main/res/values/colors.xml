@@ -2,4 +2,27 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Design tokens from the Figma file ("Highlighter"), named like the Figma Android code syntax. -->
+    <color name="bg_app">#FFFFFBEF</color>
+    <color name="bg_surface">#FFFFFFFF</color>
+    <color name="bg_sunken">#FFF4EBD3</color>
+    <color name="border_default">#FF15110E</color>
+    <color name="border_subtle">#FFE6DCC3</color>
+    <color name="text_primary">#FF15110E</color>
+    <color name="text_secondary">#FF5C544B</color>
+    <color name="text_disabled">#FFA39A8C</color>
+    <color name="text_on_brand">#FF15110E</color>
+    <color name="brand_primary">#FFFF5A36</color>
+    <color name="brand_pressed">#FFE8431F</color>
+    <color name="brand_container">#FFFFD9CE</color>
+    <color name="brand_on_container">#FF7A1F08</color>
+    <color name="reader_highlight">#FFFFE53B</color>
+    <color name="note_text">#FF086847</color>
+    <color name="note_text_container">#FFC9F2E0</color>
+    <color name="note_vocab">#FF1B5FB0</color>
+    <color name="note_vocab_container">#FFCFE6FF</color>
+    <color name="note_question">#FFA81E62</color>
+    <color name="note_question_container">#FFFFD0E4</color>
+    <color name="status_error">#FFB3180A</color>
 </resources>

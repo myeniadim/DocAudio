@@ -1,8 +1,10 @@
 package com.msku.ceng.docaudio;
 
+import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
@@ -21,9 +23,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.text.PDFTextStripper;
@@ -42,19 +47,23 @@ import java.util.regex.Pattern;
 
 public class ReaderActivity extends AppCompatActivity {
 
-    private TextView txtBookText, txtStatusInfo;
-    private Button btnPlayPause, btnPrev, btnNext, btnSummarize;
+    private TextView txtBookText, txtStatusInfo, txtDocTitle;
+    private MaterialButton btnPlayPause;
+    private Button btnPrev, btnNext, btnBack;
+    private LinearProgressIndicator readingProgress;
 
     private TextToSpeech tts;
     private boolean isTtsReady = false;
     private boolean isPlaying = false;
 
-    // Örnek kitap metnimiz
-    private String fullPageText = "Yapay zeka destekli sesli kitap projesine hoş geldiniz. "
-            + "Bu sistem metinleri cümle düzeyinde analiz eder ve seslendirir. "
-            + "Herhangi bir cümleye doğrudan parmağınızla dokunarak oradan dinlemeye başlayabilirsiniz. "
-            + "Alt kısımdaki butonlar sayesinde cümleler arasında podcast gibi kolayca gezinebilirsiniz. "
-            + "İlerleyen aşamalarda bu sayfadaki metin Google Gemini API ile otomatik olarak özetlenecektir.";
+    private String fullPageText = "";
+
+    // Language the text is read in. Turkish by default; the TR/EN button switches it.
+    private static final Locale TURKISH = new Locale("tr", "TR");
+    private static final Locale ENGLISH = Locale.US;
+    private Locale readingLocale = TURKISH;
+    private boolean isSample = false;
+    private MaterialButton btnLanguage;
 
     // A sentence boundary is end punctuation followed by whitespace, or a blank line.
     private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?])\\s+|\\n\\s*\\n");
@@ -67,13 +76,14 @@ public class ReaderActivity extends AppCompatActivity {
     private int currentSentenceIndex = 0;
 
     private ScrollView scrollView;
-    private final BackgroundColorSpan highlightSpan = new BackgroundColorSpan(Color.parseColor("#FFF59D"));
+    private BackgroundColorSpan highlightSpan;
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_reader);
+        highlightSpan = new BackgroundColorSpan(ContextCompat.getColor(this, R.color.reader_highlight));
 
         // The app is edge-to-edge (targetSdk 37), so keep the content clear of the system bars.
         View root = findViewById(R.id.readerRoot);
@@ -90,13 +100,24 @@ public class ReaderActivity extends AppCompatActivity {
         btnPlayPause = findViewById(R.id.btnPlayPause);
         btnPrev = findViewById(R.id.btnPrev);
         btnNext = findViewById(R.id.btnNext);
-        btnSummarize = findViewById(R.id.btnSummarize);
+        btnBack = findViewById(R.id.btnBack);
+        txtDocTitle = findViewById(R.id.txtDocTitle);
+        readingProgress = findViewById(R.id.readingProgress);
+
+        btnLanguage = findViewById(R.id.btnLanguage);
+
+        btnBack.setOnClickListener(v -> finish());
+        btnLanguage.setText(readingLocale == TURKISH ? "TR" : "EN");
+        btnLanguage.setOnClickListener(v -> switchLanguage());
 
         Uri documentUri = getIntent().getData();
         if (documentUri != null) {
+            txtDocTitle.setText(displayName(documentUri));
             loadDocument(documentUri);
         } else {
-            setText(fullPageText);
+            isSample = true;
+            txtDocTitle.setText(R.string.reader_sample_title);
+            showSample();
         }
 
         // TTS başlat
@@ -118,17 +139,63 @@ public class ReaderActivity extends AppCompatActivity {
                 speakCurrentSentence();
             }
         });
+    }
 
-        btnSummarize.setOnClickListener(v -> {
-            pauseReading();
-            Toast.makeText(this, "Gemini özeti sonraki adımda eklenecek!", Toast.LENGTH_SHORT).show();
-        });
+    private void showSample() {
+        setText(getString(readingLocale == TURKISH ? R.string.reader_sample_turkish : R.string.reader_sample_english));
+    }
+
+    // Switches the voice between Turkish and English. The sample text follows the language.
+    private void switchLanguage() {
+        if (!isTtsReady) return;
+        Locale target = readingLocale == TURKISH ? ENGLISH : TURKISH;
+        int result = tts.setLanguage(target);
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts.setLanguage(readingLocale);
+            Toast.makeText(this, R.string.reader_language_missing, Toast.LENGTH_LONG).show();
+            return;
+        }
+        pauseReading();
+        readingLocale = target;
+        btnLanguage.setText(readingLocale == TURKISH ? "TR" : "EN");
+        if (isSample) {
+            showSample();
+        }
+    }
+
+    // The file name without its extension, or the sample title when the provider has no name.
+    private String displayName(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME},
+                null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                String name = cursor.getString(0);
+                if (name != null && !name.isEmpty()) {
+                    int dot = name.lastIndexOf('.');
+                    return dot > 0 ? name.substring(0, dot) : name;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Fall back to the sample title below.
+        }
+        return getString(R.string.reader_sample_title);
+    }
+
+    private void showPlaying(boolean playing) {
+        btnPlayPause.setIconResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
+        btnPlayPause.setContentDescription(getString(playing ? R.string.reader_pause : R.string.reader_play));
+    }
+
+    private void showProgress(int sentenceNumber) {
+        txtStatusInfo.setText(getString(R.string.reader_status_sentence, sentenceNumber, sentenceList.size()));
+        readingProgress.setMax(Math.max(sentenceList.size(), 1));
+        readingProgress.setProgress(sentenceNumber, true);
     }
 
     private void initTTS() {
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
-                int result = tts.setLanguage(new Locale("tr", "TR"));                if (result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) {
+                int result = tts.setLanguage(readingLocale);
+                if (result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) {
                     isTtsReady = true;
                     setupUtteranceListener();
                 }
@@ -142,7 +209,7 @@ public class ReaderActivity extends AppCompatActivity {
             public void onStart(String utteranceId) {
                 runOnUiThread(() -> {
                     highlightSentence(currentSentenceIndex);
-                    txtStatusInfo.setText("Cümle: " + (currentSentenceIndex + 1) + " / " + sentenceList.size());
+                    showProgress(currentSentenceIndex + 1);
                 });
             }
 
@@ -157,7 +224,8 @@ public class ReaderActivity extends AppCompatActivity {
                             pauseReading();
                             currentSentenceIndex = 0;
                             clearHighlight();
-                            txtStatusInfo.setText("Sayfa bitti!");
+                            txtStatusInfo.setText(R.string.reader_finished);
+                            readingProgress.setProgress(0, false);
                         });
                     }
                 }
@@ -190,13 +258,13 @@ public class ReaderActivity extends AppCompatActivity {
     private void startReading() {
         if (!isTtsReady) return;
         isPlaying = true;
-        btnPlayPause.setText("Durdur");
+        showPlaying(true);
         speakCurrentSentence();
     }
 
     private void pauseReading() {
         isPlaying = false;
-        btnPlayPause.setText("Oynat");
+        showPlaying(false);
         if (tts != null) {
             tts.stop();
         }
@@ -324,7 +392,7 @@ public class ReaderActivity extends AppCompatActivity {
                 public void updateDrawState(@NonNull TextPaint ds) {
                     super.updateDrawState(ds);
                     ds.setUnderlineText(false);
-                    ds.setColor(Color.parseColor("#2C2C2C"));
+                    ds.setColor(ContextCompat.getColor(ReaderActivity.this, R.color.text_primary));
                 }
             }, sentenceStarts[i], sentenceEnds[i], Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
@@ -333,7 +401,7 @@ public class ReaderActivity extends AppCompatActivity {
         txtBookText.setHighlightColor(Color.TRANSPARENT);
         txtBookText.setText(spannable, TextView.BufferType.SPANNABLE);
         scrollView.scrollTo(0, 0);
-        txtStatusInfo.setText("Cümle: 0 / " + sentenceList.size());
+        showProgress(0);
     }
 
     // O an okunan cümleyi sarı yapma: only moves one span, so long documents stay fast.

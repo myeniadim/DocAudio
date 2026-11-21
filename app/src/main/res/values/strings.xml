@@ -7,4 +7,17 @@
     <string name="reader_tts_error">Speech failed. Make sure a Turkish text-to-speech voice is installed.</string>
     <string name="reader_load_failed">Could not read this document</string>
     <string name="reader_empty_document">No readable text found. Scanned PDFs are not supported yet.</string>
+    <string name="reader_overline">NOW READING</string>
+    <string name="reader_sample_title">Sample text</string>
+    <string name="reader_status_sentence">Sentence %1$d of %2$d</string>
+    <string name="reader_finished">Finished</string>
+    <string name="reader_back">Back</string>
+    <string name="reader_previous">Previous sentence</string>
+    <string name="reader_next">Next sentence</string>
+    <string name="reader_play">Play</string>
+    <string name="reader_pause">Pause</string>
+    <string name="reader_language_description">Reading language</string>
+    <string name="reader_language_missing">This voice is not installed on your device.</string>
+    <string name="reader_sample_turkish">Yapay zeka destekli sesli kitap projesine hoş geldiniz. Bu sistem metinleri cümle düzeyinde analiz eder ve seslendirir. Herhangi bir cümleye doğrudan parmağınızla dokunarak oradan dinlemeye başlayabilirsiniz. Alt kısımdaki butonlar sayesinde cümleler arasında podcast gibi kolayca gezinebilirsiniz. Bir kelimeyi seçerek ona not ekleyebilirsiniz.</string>
+    <string name="reader_sample_english">She spoke quietly, but the whole room fell silent. Nobody dared to interrupt her. The evidence was overwhelming, and the committee had no choice but to reconsider its decision. Some members were reluctant to admit their mistake. In the end, a fragile compromise emerged from the debate.</string>
 </resources>
