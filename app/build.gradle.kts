@@ -1,6 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
+
+// The AI key and model live in local.properties (not in git): CEREBRAS_API_KEY and CEREBRAS_MODEL.
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.inputStream().use { stream -> localProperties.load(stream) }
+}
+
+fun buildConfigString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
     namespace = "com.msku.ceng.docaudio"
@@ -16,6 +28,15 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "CEREBRAS_API_KEY",
+            buildConfigString(localProperties.getProperty("CEREBRAS_API_KEY", "")))
+        buildConfigField("String", "CEREBRAS_MODEL",
+            buildConfigString(localProperties.getProperty("CEREBRAS_MODEL", "qwen-3.8-27b")))
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {

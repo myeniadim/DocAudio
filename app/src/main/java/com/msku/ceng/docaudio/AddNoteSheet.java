@@ -1,6 +1,9 @@
 package com.msku.ceng.docaudio;
 
+import android.app.AlertDialog;
 import android.app.Dialog;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.SpannableString;
@@ -13,7 +16,9 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.graphics.Typeface;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -42,6 +47,11 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
     private static final String ARG_SENTENCE_NUMBER = "sentenceNumber";
     private static final String ARG_MARK_START = "markStart";
     private static final String ARG_MARK_END = "markEnd";
+    private static final String ARG_PREVIOUS = "previous";
+    private static final String ARG_NEXT = "next";
+
+    private static final String PREFS = "docaudio_prefs";
+    private static final String PREF_AI_ALLOWED = "ai_allowed";
 
     private String type;
     private View tabText, tabWord, tabQuestion, groupText, groupWord, groupQuestion, practiceRow, quoteBar;
@@ -50,14 +60,23 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
     private MaterialSwitch switchPractice;
     private View btnSave;
 
+    // AI translation of the word (word notes only)
+    private View btnTranslate, aiNote;
+    private ImageView translateIcon;
+    private TextView translateLabel;
+    private CharSequence meaningBeforeAi = "";
+    private boolean translating = false;
+
     /**
      * @param noteType   one of the Note.TYPE_* values (TEXT, WORD or QUESTION) to start with
      * @param sentence   the sentence the selection sits in
      * @param markStart  where the selection starts inside the sentence (or -1 when it spans sentences)
+     * @param previous   the sentence before the selected one (context for the AI translation, may be empty)
+     * @param next       the sentence after the selected one (may be empty)
      */
     public static AddNoteSheet newInstance(String docKey, String docTitle, String noteType, int start, int end,
                                            String quote, String sentence, int sentenceNumber,
-                                           int markStart, int markEnd) {
+                                           int markStart, int markEnd, String previous, String next) {
         Bundle args = new Bundle();
         args.putString(ARG_DOC_KEY, docKey);
         args.putString(ARG_DOC_TITLE, docTitle);
@@ -69,6 +88,8 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         args.putInt(ARG_SENTENCE_NUMBER, sentenceNumber);
         args.putInt(ARG_MARK_START, markStart);
         args.putInt(ARG_MARK_END, markEnd);
+        args.putString(ARG_PREVIOUS, previous);
+        args.putString(ARG_NEXT, next);
         AddNoteSheet sheet = new AddNoteSheet();
         sheet.setArguments(args);
         return sheet;
@@ -97,6 +118,17 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         inputAnswer = view.findViewById(R.id.inputAnswer);
         switchPractice = view.findViewById(R.id.switchPractice);
         btnSave = view.findViewById(R.id.btnSave);
+        btnTranslate = view.findViewById(R.id.btnTranslate);
+        translateIcon = view.findViewById(R.id.translateIcon);
+        translateLabel = view.findViewById(R.id.translateLabel);
+        aiNote = view.findViewById(R.id.aiNote);
+
+        btnTranslate.setOnClickListener(v -> onTranslateClicked());
+        view.findViewById(R.id.btnUndo).setOnClickListener(v -> {
+            inputMeaning.setText(meaningBeforeAi);
+            aiNote.setVisibility(View.GONE);
+            showTranslateState(TranslateState.IDLE);
+        });
 
         ((TextView) view.findViewById(R.id.sheetTitle)).setText(
                 getString(R.string.sheet_title, args.getInt(ARG_SENTENCE_NUMBER)));
@@ -148,6 +180,75 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
             }
         });
         return dialog;
+    }
+
+    private enum TranslateState { IDLE, LOADING, DONE }
+
+    // First use asks once before any text is sent to the AI service.
+    private void onTranslateClicked() {
+        if (translating) return;
+        if (!WordTranslator.isConfigured()) {
+            Toast.makeText(requireContext(), R.string.ai_no_key, Toast.LENGTH_LONG).show();
+            return;
+        }
+        SharedPreferences prefs = requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (prefs.getBoolean(PREF_AI_ALLOWED, false)) {
+            translateWord();
+            return;
+        }
+        View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_ai_consent, null);
+        AlertDialog dialog = new AlertDialog.Builder(requireContext()).setView(dialogView).create();
+        dialog.getWindow().setBackgroundDrawableResource(R.drawable.bg_dialog);
+        dialogView.findViewById(R.id.consentNotNow).setOnClickListener(v -> dialog.dismiss());
+        dialogView.findViewById(R.id.consentAllow).setOnClickListener(v -> {
+            prefs.edit().putBoolean(PREF_AI_ALLOWED, true).apply();
+            dialog.dismiss();
+            translateWord();
+        });
+        dialog.show();
+    }
+
+    private void translateWord() {
+        String word = inputWord.getText().toString().trim();
+        if (word.isEmpty()) return;
+        Bundle args = requireArguments();
+        translating = true;
+        meaningBeforeAi = inputMeaning.getText();
+        inputMeaning.setHint(R.string.sheet_translating_hint);
+        showTranslateState(TranslateState.LOADING);
+        WordTranslator.translate(word, args.getString(ARG_PREVIOUS, ""), args.getString(ARG_SENTENCE, ""),
+                args.getString(ARG_NEXT, ""), new WordTranslator.Callback() {
+                    @Override
+                    public void onResult(String translation) {
+                        if (!isAdded()) return;
+                        translating = false;
+                        inputMeaning.setHint(R.string.sheet_hint_meaning);
+                        inputMeaning.setText(translation);
+                        aiNote.setVisibility(View.VISIBLE);
+                        showTranslateState(TranslateState.DONE);
+                    }
+
+                    @Override
+                    public void onError(WordTranslator.Error error) {
+                        if (!isAdded()) return;
+                        translating = false;
+                        inputMeaning.setHint(R.string.sheet_hint_meaning);
+                        showTranslateState(TranslateState.IDLE);
+                        Toast.makeText(requireContext(),
+                                error == WordTranslator.Error.NO_KEY ? R.string.ai_no_key : R.string.ai_failed,
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    private void showTranslateState(TranslateState state) {
+        boolean loading = state == TranslateState.LOADING;
+        btnTranslate.setBackgroundResource(loading ? R.drawable.bg_ai_button_busy : R.drawable.bg_ai_button);
+        translateIcon.setImageResource(loading ? R.drawable.ic_spinner : R.drawable.ic_sparkle);
+        translateLabel.setText(loading ? R.string.sheet_translating
+                : state == TranslateState.DONE ? R.string.sheet_translate_again : R.string.sheet_translate);
+        translateLabel.setTextColor(ContextCompat.getColor(requireContext(),
+                loading ? R.color.text_secondary : R.color.text_primary));
     }
 
     // Shows the sentence in quotes with the selected part in bold.

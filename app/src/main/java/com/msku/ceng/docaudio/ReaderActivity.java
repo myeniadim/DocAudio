@@ -32,6 +32,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.google.android.material.snackbar.Snackbar;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.text.PDFTextStripper;
@@ -209,8 +210,11 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
 
         String type = action == SelectionToolbar.Action.WORD ? Note.TYPE_WORD
                 : action == SelectionToolbar.Action.QUESTION ? Note.TYPE_QUESTION : Note.TYPE_TEXT;
+        // The sentences around the selection give an AI translation its context.
+        String previous = index > 0 ? sentenceList.get(index - 1) : "";
+        String next = index + 1 < sentenceList.size() ? sentenceList.get(index + 1) : "";
         AddNoteSheet.newInstance(currentDocumentKey(), txtDocTitle.getText().toString(), type, start, end,
-                text, quotedSentence, index + 1, markStart, markEnd)
+                text, quotedSentence, index + 1, markStart, markEnd, previous, next)
                 .show(getSupportFragmentManager(), "add-note");
     }
 
@@ -224,7 +228,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             note.id = AppDatabase.get(this).noteDao().insert(note);
             runOnUiThread(() -> {
                 applyNote(note);
-                Toast.makeText(this, R.string.note_saved, Toast.LENGTH_SHORT).show();
+                showMessage(R.string.note_saved);
             });
         });
     }
@@ -242,6 +246,18 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             highlightSentence(index);
             showProgress(index + 1);
         }
+    }
+
+    // A short message in the app's own style, shown just above the player.
+    private void showMessage(int messageRes) {
+        Snackbar snackbar = Snackbar.make(findViewById(R.id.readerRoot), messageRes, Snackbar.LENGTH_SHORT);
+        snackbar.setAnchorView(R.id.playerWrap);
+        snackbar.setBackgroundTint(ContextCompat.getColor(this, R.color.border_default));
+        snackbar.setTextColor(ContextCompat.getColor(this, R.color.bg_app));
+        TextView text = snackbar.getView().findViewById(com.google.android.material.R.id.snackbar_text);
+        text.setTextSize(14);
+        text.setTypeface(text.getTypeface(), android.graphics.Typeface.BOLD);
+        snackbar.show();
     }
 
     private void loadNotes() {
