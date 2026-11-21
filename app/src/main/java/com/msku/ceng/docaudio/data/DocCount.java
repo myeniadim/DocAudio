@@ -1,4 +1,4 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.data;
 
 /** How many notes one document has. Filled by a query in NoteDao. */
 public class DocCount {

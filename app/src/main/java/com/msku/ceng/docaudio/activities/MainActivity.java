@@ -1,4 +1,4 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.activities;
 
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -13,6 +13,11 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import com.msku.ceng.docaudio.R;
+import com.msku.ceng.docaudio.fragments.LibraryFragment;
+import com.msku.ceng.docaudio.fragments.NotesFragment;
+import com.msku.ceng.docaudio.fragments.PracticeFragment;
+import com.msku.ceng.docaudio.fragments.ProfileFragment;
 
 /** Hosts the four tabs (Library, Notes, Practice, Profile) behind a bottom navigation bar. */
 public class MainActivity extends AppCompatActivity {

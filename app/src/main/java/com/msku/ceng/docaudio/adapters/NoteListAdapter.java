@@ -1,4 +1,4 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.adapters;
 
 import android.view.LayoutInflater;
 import android.view.View;
@@ -10,6 +10,8 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.msku.ceng.docaudio.R;
+import com.msku.ceng.docaudio.data.Note;
 import java.util.ArrayList;
 import java.util.List;
 

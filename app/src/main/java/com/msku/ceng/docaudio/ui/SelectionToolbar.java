@@ -1,4 +1,4 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.ui;
 
 import android.content.Context;
 import android.text.Layout;
@@ -14,6 +14,7 @@ import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import android.graphics.Rect;
+import com.msku.ceng.docaudio.R;
 
 /**
  * Replaces the system text selection menu with a toolbar styled like the Figma design.

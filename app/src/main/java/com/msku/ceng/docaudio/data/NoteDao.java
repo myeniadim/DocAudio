@@ -1,4 +1,4 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.data;
 
 import androidx.room.Dao;
 import androidx.room.Delete;

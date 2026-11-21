@@ -1,4 +1,4 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.fragments;
 
 import android.content.Context;
 import android.content.Intent;
@@ -14,6 +14,14 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.msku.ceng.docaudio.R;
+import com.msku.ceng.docaudio.activities.ReaderActivity;
+import com.msku.ceng.docaudio.adapters.NoteListAdapter;
+import com.msku.ceng.docaudio.data.AppDatabase;
+import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.ui.Messages;
+import com.msku.ceng.docaudio.ui.NoteDialogs;
+import com.msku.ceng.docaudio.util.ReaderLauncher;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;

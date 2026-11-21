@@ -1,4 +1,4 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.fragments;
 
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -28,6 +28,9 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.msku.ceng.docaudio.R;
+import com.msku.ceng.docaudio.ai.WordTranslator;
+import com.msku.ceng.docaudio.data.Note;
 
 /** Bottom sheet for creating a text, word or question note from the selected text. */
 public class AddNoteSheet extends BottomSheetDialogFragment {

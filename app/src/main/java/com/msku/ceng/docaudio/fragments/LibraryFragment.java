@@ -1,4 +1,4 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.fragments;
 
 import android.content.Context;
 import android.content.Intent;
@@ -19,6 +19,14 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 
+import com.msku.ceng.docaudio.R;
+import com.msku.ceng.docaudio.activities.ReaderActivity;
+import com.msku.ceng.docaudio.data.AppDatabase;
+import com.msku.ceng.docaudio.data.Book;
+import com.msku.ceng.docaudio.data.DocCount;
+import com.msku.ceng.docaudio.ui.Messages;
+import com.msku.ceng.docaudio.util.Documents;
+import com.msku.ceng.docaudio.util.ReaderLauncher;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;

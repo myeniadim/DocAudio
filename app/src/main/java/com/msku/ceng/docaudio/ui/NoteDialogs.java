@@ -1,10 +1,12 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.ui;
 
 import android.app.AlertDialog;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.TextView;
+import com.msku.ceng.docaudio.R;
+import com.msku.ceng.docaudio.data.Note;
 
 /** The delete confirmation shared by the notes list and the Notes tab. */
 public final class NoteDialogs {

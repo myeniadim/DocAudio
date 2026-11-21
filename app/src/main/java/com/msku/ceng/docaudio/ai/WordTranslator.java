@@ -1,7 +1,9 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.ai;
 
 import android.os.Handler;
 import android.os.Looper;
+
+import com.msku.ceng.docaudio.BuildConfig;
 
 import org.json.JSONArray;
 import org.json.JSONException;

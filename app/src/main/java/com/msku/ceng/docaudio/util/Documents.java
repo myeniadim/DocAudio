@@ -1,9 +1,10 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.util;
 
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
+import com.msku.ceng.docaudio.data.Book;
 
 /** Small helpers for documents picked by the user. */
 public final class Documents {

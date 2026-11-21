@@ -1,7 +1,6 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.activities;
 
 import android.content.Intent;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
@@ -31,6 +30,12 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
+import com.msku.ceng.docaudio.R;
+import com.msku.ceng.docaudio.data.AppDatabase;
+import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.fragments.AddNoteSheet;
+import com.msku.ceng.docaudio.ui.SelectionToolbar;
+import com.msku.ceng.docaudio.util.Documents;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.text.PDFTextStripper;

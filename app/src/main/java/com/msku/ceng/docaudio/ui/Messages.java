@@ -1,4 +1,4 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.ui;
 
 import android.graphics.Typeface;
 import android.view.View;
@@ -9,6 +9,7 @@ import androidx.annotation.StringRes;
 import androidx.core.content.ContextCompat;
 
 import com.google.android.material.snackbar.Snackbar;
+import com.msku.ceng.docaudio.R;
 
 /** Short messages in the app's own style: dark ink background, cream text. */
 public final class Messages {

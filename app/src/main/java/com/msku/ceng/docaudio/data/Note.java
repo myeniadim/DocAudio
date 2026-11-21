@@ -1,4 +1,4 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.data;
 
 import androidx.annotation.NonNull;
 import androidx.room.Entity;

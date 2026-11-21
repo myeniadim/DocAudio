@@ -1,8 +1,9 @@
-package com.msku.ceng.docaudio;
+package com.msku.ceng.docaudio.util;
 
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import com.msku.ceng.docaudio.activities.ReaderActivity;
 
 /** Builds the intent that opens a document in the reader, from a docKey. */
 public final class ReaderLauncher {
