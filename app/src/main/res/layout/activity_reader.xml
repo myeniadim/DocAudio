@@ -2,6 +2,7 @@
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/readerRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#FAF8F5">
@@ -85,16 +86,16 @@
                     android:layout_height="wrap_content"
                     android:text="&gt;&gt;"
                     android:layout_marginStart="12dp"/>
-
-                <!-- Gemini Özet Butonu (İleride bağlayacağız) -->
-                <Button
-                    android:id="@+id/btnSummarize"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="✨ Özetle"
-                    android:layout_marginStart="16dp"
-                    android:backgroundTint="#6200EE"/>
             </LinearLayout>
+
+            <!-- Gemini Özet Butonu (İleride bağlayacağız) -->
+            <Button
+                android:id="@+id/btnSummarize"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="✨ Özetle"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#6200EE"/>
 
         </LinearLayout>
     </androidx.cardview.widget.CardView>

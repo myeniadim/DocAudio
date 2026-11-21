@@ -1,3 +1,10 @@
 <resources>
     <string name="app_name">DocAudio</string>
+    <string name="main_tagline">Listen to your documents</string>
+    <string name="main_open_document">Open document (PDF / TXT)</string>
+    <string name="main_sample_text">Try sample text</string>
+    <string name="reader_loading">Loading document…</string>
+    <string name="reader_tts_error">Speech failed. Make sure a Turkish text-to-speech voice is installed.</string>
+    <string name="reader_load_failed">Could not read this document</string>
+    <string name="reader_empty_document">No readable text found. Scanned PDFs are not supported yet.</string>
 </resources>
