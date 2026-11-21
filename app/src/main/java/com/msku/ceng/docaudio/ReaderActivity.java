@@ -12,10 +12,9 @@ import android.text.Layout;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.Spanned;
-import android.text.TextPaint;
-import android.text.method.LinkMovementMethod;
 import android.text.style.BackgroundColorSpan;
-import android.text.style.ClickableSpan;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ScrollView;
@@ -64,6 +63,7 @@ public class ReaderActivity extends AppCompatActivity {
     private Locale readingLocale = TURKISH;
     private boolean isSample = false;
     private MaterialButton btnLanguage;
+    private SelectionToolbar selectionToolbar;
 
     // A sentence boundary is end punctuation followed by whitespace, or a blank line.
     private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?])\\s+|\\n\\s*\\n");
@@ -106,6 +106,22 @@ public class ReaderActivity extends AppCompatActivity {
 
         btnLanguage = findViewById(R.id.btnLanguage);
 
+        // Long-pressing text selects it; our own toolbar replaces the system menu.
+        selectionToolbar = new SelectionToolbar(this, txtBookText, findViewById(R.id.appBarDivider),
+                new SelectionToolbar.Listener() {
+                    @Override
+                    public void onSelectionStarted() {
+                        pauseReading();
+                    }
+
+                    @Override
+                    public void onAction(SelectionToolbar.Action action, int start, int end, String text) {
+                        onSelectionAction(action, start, end, text);
+                    }
+                });
+        txtBookText.setCustomSelectionActionModeCallback(selectionToolbar);
+        setupTapToRead();
+
         btnBack.setOnClickListener(v -> finish());
         btnLanguage.setText(readingLocale == TURKISH ? "TR" : "EN");
         btnLanguage.setOnClickListener(v -> switchLanguage());
@@ -139,6 +155,18 @@ public class ReaderActivity extends AppCompatActivity {
                 speakCurrentSentence();
             }
         });
+    }
+
+    // Placeholder until the add-note sheet exists: shows what was chosen.
+    private void onSelectionAction(SelectionToolbar.Action action, int start, int end, String text) {
+        int label;
+        switch (action) {
+            case HIGHLIGHT: label = R.string.selection_highlight; break;
+            case WORD: label = R.string.selection_word; break;
+            case QUESTION: label = R.string.selection_question; break;
+            default: label = R.string.selection_note; break;
+        }
+        Toast.makeText(this, getString(R.string.selection_chosen, getString(label), text), Toast.LENGTH_SHORT).show();
     }
 
     private void showSample() {
@@ -372,36 +400,48 @@ public class ReaderActivity extends AppCompatActivity {
         }
     }
 
-    // Shows the text with every sentence tappable.
+    // Shows the text. A tap starts reading at that sentence; a long press selects text (see setupTapToRead).
     private void setText(String text) {
         fullPageText = text;
         currentSentenceIndex = 0;
         splitSentences(text);
 
-        SpannableString spannable = new SpannableString(text);
-        for (int i = 0; i < sentenceList.size(); i++) {
-            final int index = i;
-            spannable.setSpan(new ClickableSpan() {
-                @Override
-                public void onClick(@NonNull View widget) {
-                    currentSentenceIndex = index;
-                    startReading();
-                }
-
-                @Override
-                public void updateDrawState(@NonNull TextPaint ds) {
-                    super.updateDrawState(ds);
-                    ds.setUnderlineText(false);
-                    ds.setColor(ContextCompat.getColor(ReaderActivity.this, R.color.text_primary));
-                }
-            }, sentenceStarts[i], sentenceEnds[i], Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
-
-        txtBookText.setMovementMethod(LinkMovementMethod.getInstance());
-        txtBookText.setHighlightColor(Color.TRANSPARENT);
-        txtBookText.setText(spannable, TextView.BufferType.SPANNABLE);
+        txtBookText.setTextIsSelectable(true);
+        txtBookText.setHighlightColor(ContextCompat.getColor(this, R.color.note_vocab_container));
+        txtBookText.setText(new SpannableString(text), TextView.BufferType.SPANNABLE);
         scrollView.scrollTo(0, 0);
         showProgress(0);
+    }
+
+    // Tapping a sentence starts reading from it. This is a gesture, not a link, so a long press
+    // can still select a single word.
+    private void setupTapToRead() {
+        GestureDetector tapDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onSingleTapUp(@NonNull MotionEvent e) {
+                Layout layout = txtBookText.getLayout();
+                if (txtBookText.hasSelection() || layout == null || sentenceList.isEmpty()) return false;
+                int line = layout.getLineForVertical((int) e.getY());
+                int offset = layout.getOffsetForHorizontal(line, e.getX());
+                currentSentenceIndex = sentenceIndexAt(offset);
+                startReading();
+                return true;
+            }
+        });
+        txtBookText.setOnTouchListener((v, event) -> {
+            tapDetector.onTouchEvent(event);
+            return false;
+        });
+    }
+
+    // The sentence that contains the character offset (or the closest one before it).
+    private int sentenceIndexAt(int offset) {
+        int index = 0;
+        for (int i = 0; i < sentenceStarts.length; i++) {
+            if (sentenceStarts[i] <= offset) index = i;
+            else break;
+        }
+        return index;
     }
 
     // O an okunan cümleyi sarı yapma: only moves one span, so long documents stay fast.
@@ -428,6 +468,9 @@ public class ReaderActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         loader.shutdownNow();
+        if (selectionToolbar != null) {
+            selectionToolbar.dismiss();
+        }
         if (tts != null) {
             tts.stop();
             tts.shutdown();

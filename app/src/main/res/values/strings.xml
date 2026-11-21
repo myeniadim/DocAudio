@@ -16,6 +16,11 @@
     <string name="reader_next">Next sentence</string>
     <string name="reader_play">Play</string>
     <string name="reader_pause">Pause</string>
+    <string name="selection_highlight">Highlight</string>
+    <string name="selection_note">Note</string>
+    <string name="selection_word">Word</string>
+    <string name="selection_question">Question</string>
+    <string name="selection_chosen">%1$s: %2$s</string>
     <string name="reader_language_description">Reading language</string>
     <string name="reader_language_missing">This voice is not installed on your device.</string>
     <string name="reader_sample_turkish">Yapay zeka destekli sesli kitap projesine hoş geldiniz. Bu sistem metinleri cümle düzeyinde analiz eder ve seslendirir. Herhangi bir cümleye doğrudan parmağınızla dokunarak oradan dinlemeye başlayabilirsiniz. Alt kısımdaki butonlar sayesinde cümleler arasında podcast gibi kolayca gezinebilirsiniz. Bir kelimeyi seçerek ona not ekleyebilirsiniz.</string>
