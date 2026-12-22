@@ -9,7 +9,7 @@ import androidx.room.RoomDatabase;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
-@Database(entities = {Note.class, Book.class}, version = 2, exportSchema = false)
+@Database(entities = {Note.class, Book.class}, version = 3, exportSchema = false)
 public abstract class AppDatabase extends RoomDatabase {
 
     // Version 2 adds the library (books table). Existing notes are kept.
@@ -20,6 +20,15 @@ public abstract class AppDatabase extends RoomDatabase {
                     + "`docKey` TEXT NOT NULL, `title` TEXT, `kind` TEXT NOT NULL, "
                     + "`sentenceIndex` INTEGER NOT NULL, `sentenceCount` INTEGER NOT NULL, "
                     + "`lastOpenedAt` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`docKey`))");
+        }
+    };
+
+    // Version 3 adds the practice state of a note. Existing cards start in box 1 and are due at once.
+    private static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE `notes` ADD COLUMN `practiceBox` INTEGER NOT NULL DEFAULT 1");
+            db.execSQL("ALTER TABLE `notes` ADD COLUMN `practiceDueAt` INTEGER NOT NULL DEFAULT 0");
         }
     };
 
@@ -42,7 +51,8 @@ public abstract class AppDatabase extends RoomDatabase {
             synchronized (AppDatabase.class) {
                 if (instance == null) {
                     instance = Room.databaseBuilder(context.getApplicationContext(),
-                            AppDatabase.class, "docaudio.db").addMigrations(MIGRATION_1_2).build();
+                            AppDatabase.class, "docaudio.db")
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build();
                 }
             }
         }
