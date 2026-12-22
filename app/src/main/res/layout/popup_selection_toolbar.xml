@@ -25,6 +25,7 @@
             android:paddingBottom="2dp">
 
             <ImageView
+                android:id="@+id/actionHighlightIcon"
                 android:layout_width="28dp"
                 android:layout_height="28dp"
                 android:background="@drawable/bg_chip_highlight"
@@ -33,6 +34,7 @@
                 android:src="@drawable/ic_highlight" />
 
             <TextView
+                android:id="@+id/actionHighlightLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"

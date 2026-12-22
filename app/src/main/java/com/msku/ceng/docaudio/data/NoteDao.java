@@ -20,6 +20,10 @@ public interface NoteDao {
     @Delete
     void delete(Note note);
 
+    /** Deletes every note and highlight of one document. */
+    @Query("DELETE FROM notes WHERE docKey = :docKey")
+    void deleteForDocument(String docKey);
+
     @Query("SELECT * FROM notes WHERE docKey = :docKey ORDER BY startOffset")
     List<Note> forDocument(String docKey);
 

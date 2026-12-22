@@ -45,8 +45,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
@@ -87,8 +89,9 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private String documentKey = "";
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
 
-    // The colour marks of saved notes in the text, kept so they can be redrawn after the list changes them.
-    private final List<Object> noteSpans = new ArrayList<>();
+    // The colour marks of saved notes in the text and the note each one belongs to, kept so they can be
+    // redrawn after the list changes them and so a highlight can be found again.
+    private final Map<Object, Note> noteSpans = new LinkedHashMap<>();
     private final ActivityResultLauncher<Intent> notesLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onNotesClosed);
 
@@ -139,6 +142,11 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
                     @Override
                     public void onSelectionStarted() {
                         pauseReading();
+                    }
+
+                    @Override
+                    public boolean hasHighlight(int start, int end) {
+                        return !highlightSpansIn(start, end).isEmpty();
                     }
 
                     @Override
@@ -204,6 +212,10 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     // A highlight is saved straight away; the other actions open the add-note sheet.
     private void onSelectionAction(SelectionToolbar.Action action, int start, int end, String text) {
         if (sentenceList.isEmpty()) return;
+        if (action == SelectionToolbar.Action.REMOVE_HIGHLIGHT) {
+            removeHighlights(start, end);
+            return;
+        }
         int index = sentenceIndexAt(start);
         String sentence = sentenceList.get(index);
         boolean insideSentence = end <= sentenceEnds[index];
@@ -236,6 +248,32 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
                 .show(getSupportFragmentManager(), "add-note");
     }
 
+    // The marks of the highlights that share at least one character with the range (end exclusive).
+    private List<Object> highlightSpansIn(int start, int end) {
+        List<Object> found = new ArrayList<>();
+        for (Map.Entry<Object, Note> entry : noteSpans.entrySet()) {
+            Note note = entry.getValue();
+            if (Note.TYPE_HIGHLIGHT.equals(note.type) && note.startOffset < end && note.endOffset > start) {
+                found.add(entry.getKey());
+            }
+        }
+        return found;
+    }
+
+    // Removes every highlight the selection touches, as a whole. Other notes stay.
+    private void removeHighlights(int start, int end) {
+        Spannable text = (Spannable) txtBookText.getText();
+        List<Note> removed = new ArrayList<>();
+        for (Object span : highlightSpansIn(start, end)) {
+            text.removeSpan(span);
+            removed.add(noteSpans.remove(span));
+        }
+        dbExecutor.execute(() -> {
+            for (Note note : removed) AppDatabase.get(this).noteDao().delete(note);
+            runOnUiThread(() -> showMessage(R.string.highlight_removed));
+        });
+    }
+
     @Override
     public void onNoteReady(Note note) {
         saveNote(note);
@@ -254,7 +292,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     // Back from the notes list: redraw the marks (notes may have been deleted) and jump to a chosen note.
     private void onNotesClosed(ActivityResult result) {
         Spannable text = (Spannable) txtBookText.getText();
-        for (Object span : noteSpans) text.removeSpan(span);
+        for (Object span : noteSpans.keySet()) text.removeSpan(span);
         noteSpans.clear();
         loadNotes();
         Intent data = result.getData();
@@ -305,7 +343,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         }
         BackgroundColorSpan span = new BackgroundColorSpan(ContextCompat.getColor(this, color));
         ((Spannable) shown).setSpan(span, note.startOffset, note.endOffset, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        noteSpans.add(span);
+        noteSpans.put(span, note);
     }
 
     // The sample is named like in the library: Turkish sample or English sample.
@@ -618,7 +656,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     // The span added last is drawn on top. Notes are re-added after the reading highlight moves, so
     // the colour of a note stays visible inside the sentence being read.
     private void bringNoteMarksToFront(Spannable text) {
-        for (Object span : noteSpans) {
+        for (Object span : noteSpans.keySet()) {
             int start = text.getSpanStart(span);
             int end = text.getSpanEnd(span);
             if (start < 0 || end < 0) continue;

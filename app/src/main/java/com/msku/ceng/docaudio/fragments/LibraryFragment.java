@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -25,6 +26,7 @@ import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Book;
 import com.msku.ceng.docaudio.data.DocCount;
 import com.msku.ceng.docaudio.ui.Messages;
+import com.msku.ceng.docaudio.ui.NoteDialogs;
 import com.msku.ceng.docaudio.util.Documents;
 import com.msku.ceng.docaudio.util.ReaderLauncher;
 import java.util.ArrayList;
@@ -182,6 +184,37 @@ public class LibraryFragment extends Fragment {
         startActivity(intent);
     }
 
+    private void showBookMenu(View anchor, Book book) {
+        PopupMenu menu = new PopupMenu(requireContext(), anchor);
+        menu.getMenu().add(R.string.library_remove);
+        menu.setOnMenuItemClickListener(item -> {
+            Integer count = noteCounts.get(book.docKey);
+            NoteDialogs.confirmDeleteBook(requireContext(), book, count == null ? 0 : count, () -> removeBook(book));
+            return true;
+        });
+        menu.show();
+    }
+
+    // Deletes the book with its notes. The file itself is not touched, only our access to it is given up.
+    private void removeBook(Book book) {
+        final Context app = requireContext().getApplicationContext();
+        executor.execute(() -> {
+            AppDatabase.get(app).deleteBook(book.docKey);
+            try {
+                app.getContentResolver().releasePersistableUriPermission(Uri.parse(book.docKey),
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (SecurityException ignored) {
+                // The provider never gave lasting access, so there is nothing to release.
+            }
+            if (getActivity() == null) return;
+            requireActivity().runOnUiThread(() -> {
+                if (!isAdded() || getView() == null) return;
+                load();
+                Messages.show(requireView(), R.string.library_removed, requireActivity().findViewById(R.id.bottomNav));
+            });
+        });
+    }
+
     private int toneOf(Book book) {
         return TONES[Math.abs(book.docKey.hashCode()) % TONES.length];
     }
@@ -281,12 +314,13 @@ public class LibraryFragment extends Fragment {
     }
 
     private class BookHolder extends RecyclerView.ViewHolder {
-        private final View cover;
+        private final View cover, more;
         private final TextView kind, initial, title, meta;
 
         BookHolder(@NonNull View itemView) {
             super(itemView);
             cover = itemView.findViewById(R.id.bookCover);
+            more = itemView.findViewById(R.id.bookMore);
             kind = itemView.findViewById(R.id.bookKind);
             initial = itemView.findViewById(R.id.bookInitial);
             title = itemView.findViewById(R.id.bookTitle);
@@ -302,6 +336,10 @@ public class LibraryFragment extends Fragment {
             meta.setText(metaText(book));
             cover.setOnClickListener(v -> openBook(book));
             title.setOnClickListener(v -> openBook(book));
+            // The built-in samples are always in the library, so they cannot be removed.
+            more.setVisibility(book.isSample() ? View.GONE : View.VISIBLE);
+            more.setContentDescription(getString(R.string.library_book_options, name));
+            more.setOnClickListener(v -> showBookMenu(v, book));
         }
     }
 }

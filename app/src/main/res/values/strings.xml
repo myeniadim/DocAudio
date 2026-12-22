@@ -17,6 +17,8 @@
     <string name="reader_play">Play</string>
     <string name="reader_pause">Pause</string>
     <string name="selection_highlight">Highlight</string>
+    <string name="selection_remove_highlight">Remove</string>
+    <string name="highlight_removed">Highlight removed</string>
     <string name="selection_note">Note</string>
     <string name="selection_word">Word</string>
     <string name="selection_question">Question</string>
@@ -79,6 +81,12 @@
     <string name="library_kind_sample">Sample</string>
     <string name="library_sample_turkish">Turkish sample</string>
     <string name="library_sample_english">English sample</string>
+    <string name="library_book_options">Options for %1$s</string>
+    <string name="library_remove">Remove book</string>
+    <string name="library_remove_title">Remove this book?</string>
+    <string name="library_remove_message">“%1$s” will leave your library, and its notes (%2$d) and highlights will be deleted. The file itself stays on your phone. This can’t be undone.</string>
+    <string name="library_remove_confirm">Remove</string>
+    <string name="library_removed">Book removed</string>
     <string name="library_untitled">Untitled</string>
     <string name="library_meta_new">New · %1$s</string>
     <string name="library_meta_progress">%1$d%% · %2$s</string>

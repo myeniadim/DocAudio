@@ -29,6 +29,14 @@ public abstract class AppDatabase extends RoomDatabase {
 
     public abstract BookDao bookDao();
 
+    /** Removes a book together with its notes and highlights. */
+    public void deleteBook(String docKey) {
+        runInTransaction(() -> {
+            noteDao().deleteForDocument(docKey);
+            bookDao().delete(docKey);
+        });
+    }
+
     public static AppDatabase get(Context context) {
         if (instance == null) {
             synchronized (AppDatabase.class) {

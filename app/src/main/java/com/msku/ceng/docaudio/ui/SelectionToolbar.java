@@ -10,6 +10,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 
@@ -18,15 +19,19 @@ import com.msku.ceng.docaudio.R;
 
 /**
  * Replaces the system text selection menu with a toolbar styled like the Figma design.
- * It appears above the selected text and offers Highlight, Note, Word and Question.
+ * It appears above the selected text and offers Highlight, Note, Word and Question. When the
+ * selection touches an existing highlight, Highlight becomes Remove.
  */
 public class SelectionToolbar extends ActionMode.Callback2 {
 
-    public enum Action { HIGHLIGHT, NOTE, WORD, QUESTION }
+    public enum Action { HIGHLIGHT, REMOVE_HIGHLIGHT, NOTE, WORD, QUESTION }
 
     public interface Listener {
         /** A selection started; the caller usually pauses reading. */
         void onSelectionStarted();
+
+        /** Whether the text between start and end (end exclusive) touches a highlight. */
+        boolean hasHighlight(int start, int end);
 
         /** The user picked an action for the text between start and end (end exclusive). */
         void onAction(Action action, int start, int end, String text);
@@ -38,6 +43,8 @@ public class SelectionToolbar extends ActionMode.Callback2 {
     private final PopupWindow popup;
     private final View content;
     private final View actionWord;
+    private final ImageView highlightIcon;
+    private final TextView highlightLabel;
     private ActionMode mode;
 
     /**
@@ -58,6 +65,8 @@ public class SelectionToolbar extends ActionMode.Callback2 {
 
         actionWord = content.findViewById(R.id.actionWord);
         content.findViewById(R.id.actionHighlight).setOnClickListener(v -> choose(Action.HIGHLIGHT));
+        highlightIcon = content.findViewById(R.id.actionHighlightIcon);
+        highlightLabel = content.findViewById(R.id.actionHighlightLabel);
         content.findViewById(R.id.actionNote).setOnClickListener(v -> choose(Action.NOTE));
         actionWord.setOnClickListener(v -> choose(Action.WORD));
         content.findViewById(R.id.actionQuestion).setOnClickListener(v -> choose(Action.QUESTION));
@@ -72,6 +81,9 @@ public class SelectionToolbar extends ActionMode.Callback2 {
         int end = Math.max(textView.getSelectionStart(), textView.getSelectionEnd());
         if (start < 0 || end <= start) return;
         String text = textView.getText().subSequence(start, end).toString();
+        if (action == Action.HIGHLIGHT && listener.hasHighlight(start, end)) {
+            action = Action.REMOVE_HIGHLIGHT;
+        }
         if (mode != null) {
             mode.finish();
         }
@@ -140,6 +152,10 @@ public class SelectionToolbar extends ActionMode.Callback2 {
         boolean singleWord = !selected.isEmpty() && !selected.matches("(?s).*\\s.*");
         actionWord.setEnabled(singleWord);
         actionWord.setAlpha(singleWord ? 1f : 0.4f);
+
+        boolean highlighted = listener.hasHighlight(start, end);
+        highlightIcon.setImageResource(highlighted ? R.drawable.ic_close : R.drawable.ic_highlight);
+        highlightLabel.setText(highlighted ? R.string.selection_remove_highlight : R.string.selection_highlight);
 
         int startLine = layout.getLineForOffset(start);
         int endLine = layout.getLineForOffset(end);
