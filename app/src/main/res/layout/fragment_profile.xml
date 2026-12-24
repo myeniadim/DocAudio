@@ -136,7 +136,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Settings are not built yet -->
+            <!-- Only the main language works; the other settings are not built yet -->
             <TextView
                 style="@style/DocAudio.Overline"
                 android:layout_marginTop="24dp"
@@ -185,16 +185,16 @@
                 <View style="@style/DocAudio.SettingDivider" />
 
                 <LinearLayout
-                    style="@style/DocAudio.SettingRow"
-                    android:tag="setting">
+                    android:id="@+id/mainLanguageRow"
+                    style="@style/DocAudio.SettingRow">
 
                     <TextView
                         style="@style/DocAudio.SettingLabel"
                         android:text="@string/setting_language" />
 
                     <TextView
-                        style="@style/DocAudio.SettingValue"
-                        android:text="@string/setting_language_value" />
+                        android:id="@+id/mainLanguageValue"
+                        style="@style/DocAudio.SettingValue" />
 
                     <ImageView style="@style/DocAudio.SettingChevron" />
                 </LinearLayout>

@@ -31,6 +31,9 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.ai.WordTranslator;
 import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.util.Languages;
+
+import java.util.Locale;
 
 /** Bottom sheet for creating a text, word or question note from the selected text. */
 public class AddNoteSheet extends BottomSheetDialogFragment {
@@ -69,6 +72,9 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
     private TextView translateLabel;
     private CharSequence meaningBeforeAi = "";
     private boolean translating = false;
+
+    // The notes are kept in the user's main language, whatever language the document is in.
+    private Locale mainLanguage;
 
     /**
      * @param noteType   one of the Note.TYPE_* values (TEXT, WORD or QUESTION) to start with
@@ -163,6 +169,9 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         inputWord.addTextChangedListener(watcher);
         inputQuestion.addTextChangedListener(watcher);
 
+        mainLanguage = Languages.main(requireContext());
+        showTranslateState(TranslateState.IDLE);
+
         selectType(args.getString(ARG_TYPE, Note.TYPE_TEXT));
         return view;
     }
@@ -220,7 +229,7 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         inputMeaning.setHint(R.string.sheet_translating_hint);
         showTranslateState(TranslateState.LOADING);
         WordTranslator.translate(word, args.getString(ARG_PREVIOUS, ""), args.getString(ARG_SENTENCE, ""),
-                args.getString(ARG_NEXT, ""), new WordTranslator.Callback() {
+                args.getString(ARG_NEXT, ""), Languages.name(mainLanguage), new WordTranslator.Callback() {
                     @Override
                     public void onResult(String translation) {
                         if (!isAdded()) return;
@@ -248,8 +257,9 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         boolean loading = state == TranslateState.LOADING;
         btnTranslate.setBackgroundResource(loading ? R.drawable.bg_ai_button_busy : R.drawable.bg_ai_button);
         translateIcon.setImageResource(loading ? R.drawable.ic_spinner : R.drawable.ic_sparkle);
-        translateLabel.setText(loading ? R.string.sheet_translating
-                : state == TranslateState.DONE ? R.string.sheet_translate_again : R.string.sheet_translate);
+        translateLabel.setText(loading ? getString(R.string.sheet_translating)
+                : state == TranslateState.DONE ? getString(R.string.sheet_translate_again)
+                : getString(R.string.sheet_translate, Languages.name(mainLanguage)));
         translateLabel.setTextColor(ContextCompat.getColor(requireContext(),
                 loading ? R.color.text_secondary : R.color.text_primary));
     }

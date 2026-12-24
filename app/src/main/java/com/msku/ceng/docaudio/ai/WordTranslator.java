@@ -22,7 +22,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Asks an AI model (Cerebras, OpenAI compatible API) for the Turkish meaning of a word, using the
+ * Asks an AI model (Cerebras, OpenAI compatible API) for the meaning of a word in the user's language, using the
  * sentence the word sits in and the sentences around it as context.
  */
 public final class WordTranslator {
@@ -30,7 +30,7 @@ public final class WordTranslator {
     public enum Error { NO_KEY, NETWORK, FAILED }
 
     public interface Callback {
-        /** Called on the main thread with the Turkish translation. */
+        /** Called on the main thread with the translation. */
         void onResult(String translation);
 
         /** Called on the main thread when no translation could be made. */
@@ -38,9 +38,9 @@ public final class WordTranslator {
     }
 
     private static final String ENDPOINT = "https://api.cerebras.ai/v1/chat/completions";
-    private static final String SYSTEM_PROMPT = "You translate one word into Turkish, as it is used in its "
-            + "sentence. Answer with the Turkish translation only: one to three short options separated by "
-            + "commas, no explanation. If the word is already Turkish, give a short Turkish meaning instead.";
+    private static final String SYSTEM_PROMPT = "You translate one word into %1$s, as it is used in its "
+            + "sentence. Answer with the %1$s translation only: one to three short options separated by "
+            + "commas, no explanation. If the word is already %1$s, give a short %1$s meaning instead.";
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -53,12 +53,14 @@ public final class WordTranslator {
         return !BuildConfig.CEREBRAS_API_KEY.isEmpty();
     }
 
-    public static void translate(String word, String previous, String sentence, String next, Callback callback) {
+    /** @param language English name of the language to translate into, for example "Turkish" */
+    public static void translate(String word, String previous, String sentence, String next, String language,
+                                 Callback callback) {
         if (!isConfigured()) {
             callback.onError(Error.NO_KEY);
             return;
         }
-        final String cacheKey = word + "\n" + sentence;
+        final String cacheKey = language + "\n" + word + "\n" + sentence;
         synchronized (CACHE) {
             String cached = CACHE.get(cacheKey);
             if (cached != null) {
@@ -68,7 +70,7 @@ public final class WordTranslator {
         }
         EXECUTOR.execute(() -> {
             try {
-                String result = request(word, previous, sentence, next);
+                String result = request(word, previous, sentence, next, language);
                 synchronized (CACHE) {
                     CACHE.put(cacheKey, result);
                 }
@@ -81,14 +83,14 @@ public final class WordTranslator {
         });
     }
 
-    private static String request(String word, String previous, String sentence, String next)
+    private static String request(String word, String previous, String sentence, String next, String language)
             throws IOException, JSONException {
         StringBuilder prompt = new StringBuilder();
         if (previous != null && !previous.isEmpty()) prompt.append("Previous sentence: ").append(previous).append('\n');
         prompt.append("Sentence: ").append(sentence).append('\n');
         if (next != null && !next.isEmpty()) prompt.append("Next sentence: ").append(next).append('\n');
         prompt.append("Word: ").append(word).append('\n');
-        prompt.append("Turkish translation of the word as used here:");
+        prompt.append(language).append(" translation of the word as used here:");
 
         JSONObject body = new JSONObject();
         body.put("model", BuildConfig.CEREBRAS_MODEL);
@@ -96,7 +98,7 @@ public final class WordTranslator {
         body.put("max_tokens", 60);
         body.put("reasoning_effort", "none");
         body.put("messages", new JSONArray()
-                .put(new JSONObject().put("role", "system").put("content", SYSTEM_PROMPT))
+                .put(new JSONObject().put("role", "system").put("content", String.format(SYSTEM_PROMPT, language)))
                 .put(new JSONObject().put("role", "user").put("content", prompt.toString())));
 
         String response;
