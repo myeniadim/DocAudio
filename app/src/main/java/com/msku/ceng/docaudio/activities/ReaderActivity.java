@@ -35,10 +35,12 @@ import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.fragments.AddNoteSheet;
 import com.msku.ceng.docaudio.fragments.LanguageSheet;
+import com.msku.ceng.docaudio.fragments.SpeedSheet;
 import com.msku.ceng.docaudio.playback.ReadingService;
 import com.msku.ceng.docaudio.ui.SelectionToolbar;
 import com.msku.ceng.docaudio.util.Documents;
 import com.msku.ceng.docaudio.util.Languages;
+import com.msku.ceng.docaudio.util.ReadingSpeed;
 import com.msku.ceng.docaudio.util.Sentences;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
@@ -97,7 +99,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private boolean openedFromNote = false;
     // Play was pressed while the document was still loading.
     private boolean playWhenConnected = false;
-    private MaterialButton btnLanguage;
+    private MaterialButton btnLanguage, btnSpeed;
     private SelectionToolbar selectionToolbar;
 
     // Notes are stored per document; each sample text has its own key.
@@ -185,6 +187,13 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         btnLanguage.setOnClickListener(v -> chooseLanguage());
         getSupportFragmentManager().setFragmentResultListener(LanguageSheet.REQUEST, this,
                 (request, result) -> onLanguageChosen(result.getString(LanguageSheet.RESULT_LANGUAGE, "")));
+        btnSpeed = findViewById(R.id.btnSpeed);
+        showSpeed();
+        btnSpeed.setOnClickListener(v -> chooseSpeed());
+        getSupportFragmentManager().setFragmentResultListener(SpeedSheet.REQUEST, this, (request, result) -> {
+            showSpeed();
+            if (isConnected()) reading.onSpeedChanged();
+        });
 
         if (documentUri != null) {
             documentKey = documentUri.toString();
@@ -382,6 +391,18 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         pauseReading();
         setReadingLanguage(Locale.forLanguageTag(tag));
         dbExecutor.execute(() -> AppDatabase.get(this).bookDao().setLanguage(documentKey, tag));
+    }
+
+    private void showSpeed() {
+        String speed = ReadingSpeed.label(ReadingSpeed.get(this));
+        btnSpeed.setText(speed);
+        btnSpeed.setContentDescription(getString(R.string.speed_description, speed));
+    }
+
+    // Reading goes on meanwhile, so the new speed can be heard at once.
+    private void chooseSpeed() {
+        if (getSupportFragmentManager().findFragmentByTag("speed") != null) return;
+        new SpeedSheet().show(getSupportFragmentManager(), "speed");
     }
 
     private void showPlaying(boolean playing) {
