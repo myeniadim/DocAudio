@@ -39,4 +39,8 @@ public interface NoteDao {
 
     @Query("SELECT * FROM notes WHERE addToPractice = 1 AND type != 'HIGHLIGHT'")
     List<Note> practiceNotes();
+
+    /** Moves a practice card to a box and sets when it is due again. */
+    @Query("UPDATE notes SET practiceBox = :box, practiceDueAt = :dueAt WHERE id = :id")
+    void schedulePractice(long id, int box, long dueAt);
 }

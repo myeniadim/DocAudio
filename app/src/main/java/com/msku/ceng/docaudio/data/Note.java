@@ -1,6 +1,7 @@
 package com.msku.ceng.docaudio.data;
 
 import androidx.annotation.NonNull;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
@@ -45,5 +46,14 @@ public class Note {
     public String body;
 
     public boolean addToPractice;
+
+    /** The Leitner box of the practice card (1 to 3), see {@link com.msku.ceng.docaudio.util.Leitner}. */
+    @ColumnInfo(defaultValue = "1")
+    public int practiceBox = 1;
+
+    /** When the card is due again, in milliseconds. 0 for a new card, which is due at once. */
+    @ColumnInfo(defaultValue = "0")
+    public long practiceDueAt;
+
     public long createdAt;
 }

@@ -71,7 +71,6 @@
     <string name="tab_profile">Profile</string>
     <string name="search">Search</string>
     <string name="search_soon">Search is coming soon.</string>
-    <string name="coming_soon">Coming soon</string>
     <string name="library_add_document">Add document</string>
     <string name="library_add_title">PDF or TXT</string>
     <string name="library_add_subtitle">Read it aloud</string>
@@ -91,7 +90,6 @@
     <string name="library_meta_new">New · %1$s</string>
     <string name="library_meta_progress">%1$d%% · %2$s</string>
     <string name="notes_tab_empty">No notes yet. Open a book, select some text and add a note.</string>
-    <string name="practice_ready">Ready to practice</string>
     <plurals name="practice_cards">
         <item quantity="one">%1$d card</item>
         <item quantity="other">%1$d cards</item>
@@ -105,9 +103,57 @@
         <item quantity="other">%1$d questions</item>
     </plurals>
     <string name="practice_breakdown">%1$s · %2$s</string>
-    <string name="practice_soon_title">Practice is on its way</string>
-    <string name="practice_soon_body">Words and questions you add to the practice deck will show up here as cards. You rate each one (missed, almost, got it) and the ones you miss come back sooner.</string>
-    <string name="practice_start_disabled">Start practice · coming soon</string>
+    <string name="practice_due_today">Due today</string>
+    <string name="practice_choose">What do you want to practice?</string>
+    <string name="practice_option_words">Words</string>
+    <string name="practice_option_words_hint">Find the meaning</string>
+    <string name="practice_option_questions">Questions</string>
+    <string name="practice_option_questions_hint">Recall your own answers</string>
+    <string name="practice_option_all">Everything due</string>
+    <string name="practice_option_all_hint">Words and questions mixed</string>
+    <string name="practice_hint">Rate how well you recalled each card. Cards you miss come back sooner.</string>
+    <plurals name="practice_start">
+        <item quantity="one">Start practice · %1$d card</item>
+        <item quantity="other">Start practice · %1$d cards</item>
+    </plurals>
+    <string name="practice_empty_title">No cards yet</string>
+    <string name="practice_empty_body">Select a word or a sentence in the reader and add a word or question note. With “Add to practice deck” on, it becomes a card here.</string>
+    <string name="practice_done_title">All caught up</string>
+    <plurals name="practice_done_body">
+        <item quantity="one">No cards are due right now. Your next ones come back tomorrow.</item>
+        <item quantity="other">No cards are due right now. Your next ones come back in %1$d days.</item>
+    </plurals>
+    <plurals name="practice_upcoming_day">
+        <item quantity="one">Tomorrow</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <string name="practice_upcoming">%1$s · %2$s</string>
+    <string name="practice_anyway">Practice anyway</string>
+    <string name="practice_close">Close practice</string>
+    <string name="practice_position">%1$d / %2$d</string>
+    <string name="practice_from">from %1$s</string>
+    <string name="practice_word_prompt">What does it mean?</string>
+    <string name="practice_your_note">Your note</string>
+    <string name="practice_no_meaning">You did not write a meaning for this word.</string>
+    <string name="practice_no_answer">You did not write an answer to this question.</string>
+    <string name="practice_show_answer">Show answer</string>
+    <string name="practice_skip">Skip for now</string>
+    <string name="practice_rate">How well did you recall it?</string>
+    <string name="practice_missed">Missed</string>
+    <string name="practice_almost">Almost</string>
+    <string name="practice_got_it">Got it</string>
+    <plurals name="practice_again_days">
+        <item quantity="one">again in %1$d day</item>
+        <item quantity="other">again in %1$d days</item>
+    </plurals>
+    <string name="practice_again_tomorrow">again tomorrow</string>
+    <string name="practice_complete">Practice complete</string>
+    <string name="practice_nice_work">Nice work</string>
+    <string name="practice_keep_going">Keep going</string>
+    <string name="practice_recalled">%1$d of %2$d recalled</string>
+    <string name="practice_your_cards">Your cards</string>
+    <string name="practice_again_missed">Practice missed (%1$d)</string>
+    <string name="practice_finish">Done</string>
     <string name="profile_initial">G</string>
     <string name="profile_guest">Guest</string>
     <string name="profile_guest_sub">Your notes stay on this phone</string>

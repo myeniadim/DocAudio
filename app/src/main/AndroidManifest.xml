@@ -28,6 +28,10 @@
             android:name=".activities.NotesActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".activities.PracticeActivity"
+            android:exported="false" />
+
         <!-- İç Ekran: Okuyucu / Player -->
         <activity
             android:name=".activities.ReaderActivity"

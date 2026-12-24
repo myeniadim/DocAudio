@@ -1,0 +1,434 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A practice session: one card at a time, then the result. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/practiceRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_app"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="10dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPracticeClose"
+            style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:contentDescription="@string/practice_close"
+            android:insetLeft="0dp"
+            android:insetTop="0dp"
+            android:insetRight="0dp"
+            android:insetBottom="0dp"
+            android:padding="0dp"
+            app:backgroundTint="@color/bg_surface"
+            app:cornerRadius="6dp"
+            app:icon="@drawable/ic_close"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconTint="@color/text_primary"
+            app:strokeColor="@color/border_default"
+            app:strokeWidth="2dp" />
+
+        <LinearLayout
+            android:id="@+id/headerCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/practiceProgress"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
+                android:layout_weight="1"
+                app:indicatorColor="@color/brand_primary"
+                app:trackColor="@color/border_subtle"
+                app:trackCornerRadius="4dp"
+                app:trackThickness="8dp" />
+
+            <TextView
+                android:id="@+id/practicePosition"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/headerResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/DocAudio.Overline"
+                android:text="@string/practice_complete" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/tab_practice"
+                android:textColor="@color/text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@color/border_default" />
+
+    <ScrollView
+        android:id="@+id/practiceScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:padding="16dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <!-- The card -->
+            <FrameLayout
+                android:id="@+id/cardWrap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_offset_shadow"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="3dp"
+                    android:layout_marginBottom="3dp"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/cardIcon"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:importantForAccessibility="no"
+                            android:padding="5dp" />
+
+                        <TextView
+                            android:id="@+id/cardType"
+                            style="@style/DocAudio.Overline"
+                            android:layout_marginStart="8dp" />
+
+                        <TextView
+                            android:id="@+id/cardSource"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:gravity="end"
+                            android:maxLines="1"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/cardPrompt"
+                        style="@style/DocAudio.Overline"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/practice_word_prompt" />
+
+                    <TextView
+                        android:id="@+id/cardFront"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:fontFamily="@font/fraunces_family"
+                        android:textColor="@color/text_primary"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/cardQuoteRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:layout_width="5dp"
+                            android:layout_height="match_parent"
+                            android:background="@color/reader_highlight" />
+
+                        <TextView
+                            android:id="@+id/cardQuote"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/cardBack"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="2dp"
+                            android:background="@color/border_default" />
+
+                        <TextView
+                            style="@style/DocAudio.Overline"
+                            android:layout_marginTop="14dp"
+                            android:text="@string/practice_your_note" />
+
+                        <TextView
+                            android:id="@+id/cardAnswer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </FrameLayout>
+
+            <!-- The result -->
+            <LinearLayout
+                android:id="@+id/result"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_offset_shadow">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="3dp"
+                        android:layout_marginBottom="3dp"
+                        android:background="@drawable/bg_card_yellow"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:id="@+id/resultOverline"
+                            style="@style/DocAudio.Overline"
+                            android:textColor="@color/text_primary" />
+
+                        <TextView
+                            android:id="@+id/resultScore"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:fontFamily="@font/fraunces_family"
+                            android:textColor="@color/text_primary"
+                            android:textSize="34sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <TextView
+                    style="@style/DocAudio.Overline"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="4dp"
+                    android:text="@string/practice_your_cards" />
+
+                <LinearLayout
+                    android:id="@+id/resultList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </FrameLayout>
+    </ScrollView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@color/border_default" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/bg_surface"
+        android:padding="12dp">
+
+        <!-- Before the answer is shown -->
+        <LinearLayout
+            android:id="@+id/actionsFront"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <FrameLayout
+                android:id="@+id/btnShowAnswerWrap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_offset_shadow_small">
+
+                <TextView
+                    android:id="@+id/btnShowAnswer"
+                    style="@style/DocAudio.Button.Primary"
+                    android:text="@string/practice_show_answer" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/btnSkip"
+                style="@style/DocAudio.Button"
+                android:background="@null"
+                android:text="@string/practice_skip"
+                android:textColor="@color/text_secondary" />
+        </LinearLayout>
+
+        <!-- After the answer is shown -->
+        <LinearLayout
+            android:id="@+id/actionsRate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:text="@string/practice_rate"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="63dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_offset_shadow_small">
+
+                    <LinearLayout
+                        android:id="@+id/gradeMissed"
+                        style="@style/DocAudio.Grade"
+                        android:background="@drawable/bg_grade_missed">
+
+                        <TextView
+                            style="@style/DocAudio.GradeLabel"
+                            android:text="@string/practice_missed"
+                            android:textColor="@color/status_error" />
+
+                        <TextView
+                            android:id="@+id/gradeMissedHint"
+                            style="@style/DocAudio.GradeHint" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="63dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_offset_shadow_small">
+
+                    <LinearLayout
+                        android:id="@+id/gradeAlmost"
+                        style="@style/DocAudio.Grade"
+                        android:background="@drawable/bg_grade_almost">
+
+                        <TextView
+                            style="@style/DocAudio.GradeLabel"
+                            android:text="@string/practice_almost" />
+
+                        <TextView
+                            android:id="@+id/gradeAlmostHint"
+                            style="@style/DocAudio.GradeHint" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="63dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_offset_shadow_small">
+
+                    <LinearLayout
+                        android:id="@+id/gradeGotIt"
+                        style="@style/DocAudio.Grade"
+                        android:background="@drawable/bg_grade_got_it">
+
+                        <TextView
+                            style="@style/DocAudio.GradeLabel"
+                            android:text="@string/practice_got_it"
+                            android:textColor="@color/note_text" />
+
+                        <TextView
+                            android:id="@+id/gradeGotItHint"
+                            style="@style/DocAudio.GradeHint" />
+                    </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- On the result -->
+        <LinearLayout
+            android:id="@+id/actionsResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <FrameLayout
+                android:id="@+id/btnMissedWrap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_offset_shadow_small">
+
+                <TextView
+                    android:id="@+id/btnMissed"
+                    style="@style/DocAudio.Button.Primary" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/btnDone"
+                style="@style/DocAudio.Button"
+                android:layout_marginTop="9dp"
+                android:text="@string/practice_finish" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>
