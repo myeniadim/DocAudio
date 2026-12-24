@@ -181,13 +181,48 @@
                 style="@style/DocAudio.FieldLabel"
                 android:text="@string/sheet_label_note" />
 
-            <EditText
-                android:id="@+id/inputNote"
-                style="@style/DocAudio.Input"
-                android:gravity="top"
-                android:hint="@string/sheet_hint_note"
-                android:inputType="textCapSentences|textMultiLine"
-                android:minLines="3" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_input_shadow"
+                android:orientation="vertical">
+
+                <EditText
+                    android:id="@+id/inputNote"
+                    style="@style/DocAudio.Input"
+                    android:layout_marginTop="0dp"
+                    android:background="@null"
+                    android:gravity="top"
+                    android:hint="@string/sheet_hint_note"
+                    android:inputType="textCapSentences|textMultiLine"
+                    android:minLines="3" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="14dp">
+
+                    <ImageButton
+                        android:id="@+id/micNote"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:contentDescription="@string/dictation_start"
+                        android:foreground="?attr/selectableItemBackground" />
+
+                    <include
+                        android:id="@+id/statusNote"
+                        layout="@layout/view_dictation_status"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Word note -->
@@ -255,13 +290,27 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <EditText
-                android:id="@+id/inputMeaning"
-                style="@style/DocAudio.Input"
-                android:gravity="top"
-                android:hint="@string/sheet_hint_meaning"
-                android:inputType="textCapSentences|textMultiLine"
-                android:minLines="2" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <EditText
+                    android:id="@+id/inputMeaning"
+                    style="@style/DocAudio.Input.Dictation"
+                    android:hint="@string/sheet_hint_meaning" />
+
+                <ImageButton
+                    android:id="@+id/micMeaning"
+                    style="@style/DocAudio.MicCorner"
+                    android:contentDescription="@string/dictation_start" />
+            </FrameLayout>
+
+            <include
+                android:id="@+id/statusMeaning"
+                layout="@layout/view_dictation_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
 
             <LinearLayout
                 android:id="@+id/aiNote"
@@ -311,26 +360,132 @@
                 style="@style/DocAudio.FieldLabel"
                 android:text="@string/sheet_label_question" />
 
-            <EditText
-                android:id="@+id/inputQuestion"
-                style="@style/DocAudio.Input"
-                android:gravity="top"
-                android:hint="@string/sheet_hint_question"
-                android:inputType="textCapSentences|textMultiLine"
-                android:minLines="2" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <EditText
+                    android:id="@+id/inputQuestion"
+                    style="@style/DocAudio.Input.Dictation"
+                    android:hint="@string/sheet_hint_question" />
+
+                <ImageButton
+                    android:id="@+id/micQuestion"
+                    style="@style/DocAudio.MicCorner"
+                    android:contentDescription="@string/dictation_start" />
+            </FrameLayout>
+
+            <include
+                android:id="@+id/statusQuestion"
+                layout="@layout/view_dictation_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
 
             <TextView
                 style="@style/DocAudio.FieldLabel"
                 android:layout_marginTop="12dp"
                 android:text="@string/sheet_label_answer" />
 
-            <EditText
-                android:id="@+id/inputAnswer"
-                style="@style/DocAudio.Input"
-                android:gravity="top"
-                android:hint="@string/sheet_hint_answer"
-                android:inputType="textCapSentences|textMultiLine"
-                android:minLines="2" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <EditText
+                    android:id="@+id/inputAnswer"
+                    style="@style/DocAudio.Input.Dictation"
+                    android:hint="@string/sheet_hint_answer" />
+
+                <ImageButton
+                    android:id="@+id/micAnswer"
+                    style="@style/DocAudio.MicCorner"
+                    android:contentDescription="@string/dictation_start" />
+            </FrameLayout>
+
+            <include
+                android:id="@+id/statusAnswer"
+                layout="@layout/view_dictation_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
+        </LinearLayout>
+
+        <!-- Shown while dictating -->
+        <LinearLayout
+            android:id="@+id/readingPausedRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_reading_paused" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/dictation_reading_paused"
+                android:textColor="@color/text_secondary"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <!-- Shown when the microphone permission is denied -->
+        <LinearLayout
+            android:id="@+id/micBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_mic_banner"
+            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_mic_off" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/dictation_mic_off_message"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnMicSettings"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_input"
+                android:foreground="?attr/selectableItemBackground"
+                android:paddingStart="14dp"
+                android:paddingTop="9dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="9dp"
+                android:text="@string/dictation_open_settings"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Practice deck switch (word and question notes) -->

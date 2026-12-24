@@ -35,7 +35,7 @@
     <string name="sheet_label_meaning">Meaning</string>
     <string name="sheet_label_question">Question</string>
     <string name="sheet_label_answer">Answer (optional)</string>
-    <string name="sheet_hint_note">What do you want to remember?</string>
+    <string name="sheet_hint_note">Write your note, or tap the mic and speak</string>
     <string name="sheet_hint_word">The word</string>
     <string name="sheet_hint_meaning">Type a meaning</string>
     <string name="sheet_hint_question">Ask yourself something</string>
@@ -44,6 +44,19 @@
     <string name="sheet_cancel">Cancel</string>
     <string name="sheet_save">Save note</string>
     <string name="note_saved">Note saved</string>
+    <string name="dictation_start">Dictate</string>
+    <string name="dictation_stop">Stop dictating</string>
+    <string name="dictation_listening">Listening · %1$s</string>
+    <string name="dictation_reading_paused">Reading is paused while you dictate</string>
+    <string name="dictation_no_speech">Didn’t catch that. Tap the mic and try again.</string>
+    <string name="dictation_no_network">Dictation needs an internet connection. Check it and try again.</string>
+    <string name="dictation_language_missing">%1$s speech recognition is not installed on this phone.</string>
+    <string name="dictation_unavailable">This phone has no speech recognition.</string>
+    <string name="dictation_failed">Dictation did not work. Tap the mic and try again.</string>
+    <string name="dictation_mic_off">Microphone is off</string>
+    <string name="dictation_mic_off_message">Microphone access is off. You can still type your note.</string>
+    <string name="dictation_open_settings">Open settings</string>
+
     <string name="sheet_translate">Translate to %1$s</string>
     <string name="sheet_translate_again">Translate again</string>
     <string name="sheet_translating">Translating…</string>

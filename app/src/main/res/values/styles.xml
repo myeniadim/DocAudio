@@ -199,4 +199,20 @@
         <item name="android:textColorHint">@color/text_disabled</item>
         <item name="android:textSize">15sp</item>
     </style>
+
+    <!-- Input with a small microphone in its bottom corner. -->
+    <style name="DocAudio.Input.Dictation">
+        <item name="android:paddingEnd">52dp</item>
+        <item name="android:gravity">top</item>
+        <item name="android:inputType">textCapSentences|textMultiLine</item>
+        <item name="android:minLines">2</item>
+    </style>
+
+    <style name="DocAudio.MicCorner" parent="">
+        <item name="android:layout_width">32dp</item>
+        <item name="android:layout_height">32dp</item>
+        <item name="android:layout_gravity">bottom|end</item>
+        <item name="android:layout_margin">8dp</item>
+        <item name="android:foreground">?attr/selectableItemBackground</item>
+    </style>
 </resources>
