@@ -104,6 +104,15 @@
     <string name="library_untitled">Untitled</string>
     <string name="library_meta_new">New · %1$s</string>
     <string name="library_meta_progress">%1$d%% · %2$s</string>
+    <string name="book_start">Start listening</string>
+    <string name="book_not_started">Not started yet</string>
+    <string name="book_kind_pages">%1$s · %2$s</string>
+    <plurals name="book_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <string name="book_due">Due</string>
+    <string name="book_nothing_due">No cards from this book are due right now.</string>
     <string name="notes_tab_empty">No notes yet. Open a book, select some text and add a note.</string>
     <plurals name="practice_cards">
         <item quantity="one">%1$d card</item>

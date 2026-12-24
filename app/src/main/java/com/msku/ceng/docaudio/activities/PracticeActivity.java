@@ -32,6 +32,8 @@ public class PracticeActivity extends AppCompatActivity {
 
     /** Note.TYPE_WORD or Note.TYPE_QUESTION to practice only those cards; leave it out for both. */
     public static final String EXTRA_TYPE = "type";
+    /** The docKey of a book to practice only its cards; leave it out for every book. */
+    public static final String EXTRA_DOC_KEY = "docKey";
     /** True to practice every card, also the ones that are not due yet. */
     public static final String EXTRA_ALL_CARDS = "allCards";
 
@@ -96,12 +98,14 @@ public class PracticeActivity extends AppCompatActivity {
 
     private void loadCards() {
         final String type = getIntent().getStringExtra(EXTRA_TYPE);
+        final String docKey = getIntent().getStringExtra(EXTRA_DOC_KEY);
         final boolean allCards = getIntent().getBooleanExtra(EXTRA_ALL_CARDS, false);
         dbExecutor.execute(() -> {
             long now = System.currentTimeMillis();
             List<Note> cards = new ArrayList<>();
             for (Note note : AppDatabase.get(this).noteDao().practiceNotes()) {
-                boolean wanted = type == null || type.equals(note.type);
+                boolean wanted = (type == null || type.equals(note.type))
+                        && (docKey == null || docKey.equals(note.docKey));
                 if (wanted && (allCards || Leitner.isDue(note.practiceDueAt, now))) cards.add(note);
             }
             runOnUiThread(() -> {

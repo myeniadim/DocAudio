@@ -13,6 +13,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.fragments.LibraryFragment;
 import com.msku.ceng.docaudio.fragments.NotesFragment;
@@ -71,6 +72,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void selectTab(int tab) {
+        // A book that is open on top of the Library closes first.
+        getSupportFragmentManager().popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
         boolean sameTab = tab == selectedTab
                 && getSupportFragmentManager().findFragmentById(R.id.fragmentContainer) != null;
         if (sameTab) return;
