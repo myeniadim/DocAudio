@@ -45,15 +45,13 @@ public class Dictation {
         private final View status;
         private final WaveformView wave;
         private final TextView message;
-        private final Locale locale;
 
-        public Field(EditText input, ImageButton mic, View status, Locale locale) {
+        public Field(EditText input, ImageButton mic, View status) {
             this.input = input;
             this.mic = mic;
             this.status = status;
             this.wave = status.findViewById(R.id.dictationWave);
             this.message = status.findViewById(R.id.dictationMessage);
-            this.locale = locale;
         }
     }
 
@@ -61,6 +59,7 @@ public class Dictation {
     private final Listener listener;
     private final List<Field> fields = new ArrayList<>();
     private SpeechRecognizer recognizer;
+    private Locale language;
 
     // The field that is listening, and the part of its text that holds the spoken words.
     @Nullable
@@ -70,9 +69,16 @@ public class Dictation {
     private ForegroundColorSpan unfinishedSpan;
     private boolean stopping, writing;
 
-    public Dictation(Context context, Listener listener) {
+    public Dictation(Context context, Locale language, Listener listener) {
         this.context = context;
+        this.language = language;
         this.listener = listener;
+    }
+
+    /** The language to listen for. Ends a dictation that is going on in another one. */
+    public void setLanguage(Locale language) {
+        cancel();
+        this.language = language;
     }
 
     public void addField(Field field) {
@@ -122,14 +128,14 @@ public class Dictation {
         field.mic.setContentDescription(context.getString(R.string.dictation_stop));
         field.wave.setLoudness(0);
         field.wave.setVisibility(View.VISIBLE);
-        showMessage(field, context.getString(R.string.dictation_listening, Languages.name(field.locale)), R.color.text_primary);
+        showMessage(field, context.getString(R.string.dictation_listening, Languages.name(language)), R.color.text_primary);
         listener.onListeningChanged(true);
 
         recognizer = SpeechRecognizer.createSpeechRecognizer(context);
         recognizer.setRecognitionListener(new SessionListener(recognizer));
         recognizer.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Languages.withRegion(field.locale).toLanguageTag())
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Languages.withRegion(language).toLanguageTag())
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true));
     }
 
@@ -196,7 +202,7 @@ public class Dictation {
 
     // Replaces the words heard so far. Words that can still change are drawn lighter.
     private void write(String spoken, boolean unfinished) {
-        String words = DictationText.fit(textBefore, spoken, textAfter, active.locale);
+        String words = DictationText.fit(textBefore, spoken, textAfter, language);
         if (words.isEmpty()) return;
         Editable text = active.input.getText();
         writing = true;
@@ -217,7 +223,7 @@ public class Dictation {
         return found == null || found.isEmpty() || found.get(0) == null ? "" : found.get(0);
     }
 
-    private String errorText(int error, Field field) {
+    private String errorText(int error) {
         switch (error) {
             case SpeechRecognizer.ERROR_NO_MATCH:
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
@@ -227,7 +233,7 @@ public class Dictation {
                 return context.getString(R.string.dictation_no_network);
             case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
             case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
-                return context.getString(R.string.dictation_language_missing, Languages.name(field.locale));
+                return context.getString(R.string.dictation_language_missing, Languages.name(language));
             default:
                 return context.getString(R.string.dictation_failed);
         }
@@ -275,7 +281,7 @@ public class Dictation {
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 listener.onPermissionMissing();
             } else if (!heardWords) {
-                showError(field, errorText(error, field));
+                showError(field, errorText(error));
             }
         }
 

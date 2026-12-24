@@ -345,12 +345,12 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         noteSpans.put(span, note);
     }
 
-    // The language chosen for this book, otherwise a guess from the text, otherwise the main language.
+    // The language chosen for this book, otherwise a guess from the text, otherwise the user's own.
     private void loadLanguage(String text) {
         dbExecutor.execute(() -> {
             String saved = AppDatabase.get(this).bookDao().language(documentKey);
             Locale guess = saved != null ? Locale.forLanguageTag(saved) : Languages.detect(this, text);
-            Locale language = guess != null ? guess : Languages.main(this);
+            Locale language = guess != null ? guess : Languages.forNotes(this);
             Languages.add(this, language);
             runOnUiThread(() -> {
                 // The user may have chosen one in the meantime.

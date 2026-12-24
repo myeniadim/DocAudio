@@ -24,12 +24,13 @@ import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.util.Languages;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 /**
- * Bottom sheet with the user's few languages; "Add language" shows the rest. Tapping a language closes the sheet and delivers its language tag as the
+ * Bottom sheet with the user's few languages; "Add language" shows the rest. For a document, tapping one closes the sheet and delivers its language tag as the
  * fragment result {@link #REQUEST}, under {@link #RESULT_LANGUAGE}.
  */
 public class LanguageSheet extends BottomSheetDialogFragment {
@@ -45,26 +46,27 @@ public class LanguageSheet extends BottomSheetDialogFragment {
 
     private boolean adding = false;
 
-    /** For the main language, in which the notes are kept. */
-    public static LanguageSheet forNotes(Context context, Locale selected) {
-        return newInstance(context, false, Languages.all(), selected);
+    /** For the languages the user speaks. Several can be chosen, so the sheet stays open and saves them itself. */
+    public static LanguageSheet forSpeaking(Context context) {
+        return newInstance(context, false, Languages.all(), Languages.spoken(context));
     }
 
     /** For the reading language of a document. */
     public static LanguageSheet forReading(Context context, List<Locale> voices, Locale selected) {
-        return newInstance(context, true, voices, selected);
+        return newInstance(context, true, voices, Collections.singletonList(selected));
     }
 
-    private static LanguageSheet newInstance(Context context, boolean reading, List<Locale> available, Locale selected) {
+    private static LanguageSheet newInstance(Context context, boolean reading, List<Locale> available,
+                                             List<Locale> selected) {
         List<Locale> sorted = new ArrayList<>(available);
-        sorted.remove(selected);
+        sorted.removeAll(selected);
         sorted.sort((a, b) -> Languages.name(a).compareTo(Languages.name(b)));
-        sorted.add(0, selected);
+        sorted.addAll(0, selected);
         Set<Locale> shortList = Languages.mine(context);
         ArrayList<String> mine = new ArrayList<>();
         ArrayList<String> others = new ArrayList<>();
         for (Locale language : sorted) {
-            boolean isMine = language.equals(selected) || shortList.contains(language);
+            boolean isMine = selected.contains(language) || shortList.contains(language);
             (isMine ? mine : others).add(language.toLanguageTag());
         }
 
@@ -72,10 +74,16 @@ public class LanguageSheet extends BottomSheetDialogFragment {
         args.putBoolean(ARG_READING, reading);
         args.putStringArrayList(ARG_MINE, mine);
         args.putStringArrayList(ARG_OTHERS, others);
-        args.putString(ARG_SELECTED, selected.toLanguageTag());
+        args.putStringArrayList(ARG_SELECTED, tagsOf(selected));
         LanguageSheet sheet = new LanguageSheet();
         sheet.setArguments(args);
         return sheet;
+    }
+
+    private static ArrayList<String> tagsOf(List<Locale> languages) {
+        ArrayList<String> tags = new ArrayList<>();
+        for (Locale language : languages) tags.add(language.toLanguageTag());
+        return tags;
     }
 
     @Nullable
@@ -85,7 +93,7 @@ public class LanguageSheet extends BottomSheetDialogFragment {
         View view = inflater.inflate(R.layout.sheet_language, container, false);
         boolean reading = requireArguments().getBoolean(ARG_READING);
         ((TextView) view.findViewById(R.id.languageHint)).setText(
-                reading ? R.string.language_reading_hint : R.string.language_main_hint);
+                reading ? R.string.language_reading_hint : R.string.language_spoken_hint);
         view.findViewById(R.id.languageClose).setOnClickListener(v -> dismiss());
 
         View install = view.findViewById(R.id.languageInstall);
@@ -121,11 +129,11 @@ public class LanguageSheet extends BottomSheetDialogFragment {
     private void showLanguages(View view) {
         Bundle args = requireArguments();
         ((TextView) view.findViewById(R.id.languageTitle)).setText(adding ? R.string.language_add_title
-                : args.getBoolean(ARG_READING) ? R.string.language_reading_title : R.string.language_main_title);
+                : args.getBoolean(ARG_READING) ? R.string.language_reading_title : R.string.language_spoken_title);
         List<String> others = args.getStringArrayList(ARG_OTHERS);
         view.findViewById(R.id.languageAdd).setVisibility(adding || others.isEmpty() ? View.GONE : View.VISIBLE);
         ((RecyclerView) view.findViewById(R.id.languageList)).setAdapter(new LanguageAdapter(
-                adding ? others : args.getStringArrayList(ARG_MINE), args.getString(ARG_SELECTED)));
+                adding ? others : args.getStringArrayList(ARG_MINE), args.getStringArrayList(ARG_SELECTED), !args.getBoolean(ARG_READING)));
     }
 
     // The short list is as high as it needs to be; the long one gets a fixed height and scrolls.
@@ -159,17 +167,31 @@ public class LanguageSheet extends BottomSheetDialogFragment {
         Languages.add(requireContext(), Locale.forLanguageTag(tag));
         Bundle result = new Bundle();
         result.putString(RESULT_LANGUAGE, tag);
+        if (requireArguments().getBoolean(ARG_READING)) {
+            getParentFragmentManager().setFragmentResult(REQUEST, result);
+            dismiss();
+            return;
+        }
+        Languages.toggleSpoken(requireContext(), Locale.forLanguageTag(tag));
         getParentFragmentManager().setFragmentResult(REQUEST, result);
-        dismiss();
+        // Back to the short list, which now has the added language too.
+        Bundle args = requireArguments();
+        args.putStringArrayList(ARG_SELECTED, tagsOf(Languages.spoken(requireContext())));
+        if (args.getStringArrayList(ARG_OTHERS).remove(tag)) args.getStringArrayList(ARG_MINE).add(tag);
+        adding = false;
+        showLanguages(requireView());
+        fitHeight();
     }
 
     private class LanguageAdapter extends RecyclerView.Adapter<LanguageHolder> {
         private final List<String> tags;
-        private final String selected;
+        private final List<String> selected;
+        private final boolean several;
 
-        LanguageAdapter(List<String> tags, String selected) {
+        LanguageAdapter(List<String> tags, List<String> selected, boolean several) {
             this.tags = tags;
             this.selected = selected;
+            this.several = several;
         }
 
         @NonNull
@@ -183,10 +205,12 @@ public class LanguageSheet extends BottomSheetDialogFragment {
         public void onBindViewHolder(@NonNull LanguageHolder holder, int position) {
             String tag = tags.get(position);
             Locale language = Locale.forLanguageTag(tag);
-            boolean isSelected = tag.equals(selected);
+            boolean isSelected = selected.contains(tag);
             holder.name.setText(Languages.name(language));
             holder.ownName.setText(Languages.ownName(language));
-            holder.radio.setImageResource(isSelected ? R.drawable.ic_radio_on : R.drawable.ic_radio_off);
+            holder.radio.setImageResource(several
+                    ? (isSelected ? R.drawable.ic_checkbox_on : R.drawable.ic_checkbox_off)
+                    : (isSelected ? R.drawable.ic_radio_on : R.drawable.ic_radio_off));
             holder.itemView.setBackgroundResource(isSelected ? R.drawable.bg_input_shadow : R.drawable.bg_choice);
             holder.itemView.setSelected(isSelected);
             holder.itemView.setOnClickListener(v -> choose(tag));

@@ -19,13 +19,14 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The two kinds of language in the app: every document has its own reading language, and the user has one
- * main language in which the notes are kept (dictation and word translations).
+ * The two kinds of language in the app: every document has its own reading language, and the user speaks one
+ * or more languages in which the notes are kept (dictation and word translations).
  */
 public final class Languages {
 
     private static final String PREFS = "docaudio_prefs";
-    private static final String PREF_MAIN = "main_language";
+    private static final String PREF_SPOKEN = "spoken_languages";
+    private static final String PREF_NOTE = "note_language";
     private static final String PREF_ADDED = "added_languages";
 
     // Every language that can be added. Android has voices and speech recognition for them.
@@ -46,20 +47,48 @@ public final class Languages {
         return languages;
     }
 
-    /** The language the user keeps notes in. Until one is chosen it is the language of the phone. */
-    public static Locale main(Context context) {
-        String saved = prefs(context).getString(PREF_MAIN, null);
-        return new Locale(saved != null ? Locale.forLanguageTag(saved).getLanguage() : Locale.getDefault().getLanguage());
+    /** The languages the user speaks, in the order they were chosen. At first only the language of the phone. */
+    public static List<Locale> spoken(Context context) {
+        String saved = prefs(context).getString(PREF_SPOKEN, "");
+        List<Locale> languages = new ArrayList<>();
+        for (String tag : saved.split(",")) {
+            if (!tag.isEmpty()) languages.add(Locale.forLanguageTag(tag));
+        }
+        if (languages.isEmpty()) languages.add(new Locale(Locale.getDefault().getLanguage()));
+        return languages;
     }
 
-    public static void setMain(Context context, Locale language) {
-        prefs(context).edit().putString(PREF_MAIN, language.toLanguageTag()).apply();
+    /** Adds or removes a spoken language. The last one always stays. */
+    public static void toggleSpoken(Context context, Locale language) {
+        List<Locale> languages = spoken(context);
+        if (!languages.remove(language)) {
+            languages.add(language);
+        } else if (languages.isEmpty()) {
+            return;
+        }
+        List<String> tags = new ArrayList<>();
+        for (Locale spoken : languages) tags.add(spoken.toLanguageTag());
+        prefs(context).edit().putString(PREF_SPOKEN, String.join(",", tags)).apply();
     }
 
-    /** The user's short list: the main language, English, the phone's language and the ones added since. */
+    /** The spoken language used for notes at the moment: the one chosen last in the note sheet. */
+    public static Locale forNotes(Context context) {
+        List<Locale> languages = spoken(context);
+        Locale chosen = Locale.forLanguageTag(prefs(context).getString(PREF_NOTE, ""));
+        return languages.contains(chosen) ? chosen : languages.get(0);
+    }
+
+    /** Switches the notes to the next spoken language. */
+    public static Locale nextForNotes(Context context) {
+        List<Locale> languages = spoken(context);
+        Locale next = languages.get((languages.indexOf(forNotes(context)) + 1) % languages.size());
+        prefs(context).edit().putString(PREF_NOTE, next.toLanguageTag()).apply();
+        return next;
+    }
+
+    /** The user's short list: the spoken languages, English, the phone's language and the ones added since. */
     public static Set<Locale> mine(Context context) {
-        Set<Locale> languages = new LinkedHashSet<>();
-        languages.add(main(context));
+        Set<Locale> languages = new LinkedHashSet<>(spoken(context));
         languages.add(new Locale("en"));
         languages.add(new Locale(Locale.getDefault().getLanguage()));
         for (String tag : prefs(context).getStringSet(PREF_ADDED, Collections.emptySet())) {

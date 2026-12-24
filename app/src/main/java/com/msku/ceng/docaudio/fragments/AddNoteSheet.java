@@ -82,8 +82,8 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
     private CharSequence meaningBeforeAi = "";
     private boolean translating = false;
 
-    // The notes are kept in the user's main language, whatever language the document is in.
-    private Locale mainLanguage;
+    // The notes are kept in a language the user speaks, whatever language the document is in.
+    private Locale noteLanguage;
 
     private Dictation dictation;
     private Dictation.Field askedField;
@@ -184,12 +184,31 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         inputWord.addTextChangedListener(watcher);
         inputQuestion.addTextChangedListener(watcher);
 
-        mainLanguage = Languages.main(requireContext());
+        noteLanguage = Languages.forNotes(requireContext());
         showTranslateState(TranslateState.IDLE);
         setUpDictation(view);
+        setUpNoteLanguage(view.findViewById(R.id.btnNoteLanguage));
 
         selectType(args.getString(ARG_TYPE, Note.TYPE_TEXT));
         return view;
+    }
+
+    // Someone who speaks more than one language can switch: dictation and the translation follow.
+    private void setUpNoteLanguage(TextView button) {
+        button.setVisibility(Languages.spoken(requireContext()).size() > 1 ? View.VISIBLE : View.GONE);
+        showNoteLanguage(button);
+        button.setOnClickListener(v -> {
+            if (translating) return;
+            noteLanguage = Languages.nextForNotes(requireContext());
+            dictation.setLanguage(noteLanguage);
+            showTranslateState(TranslateState.IDLE);
+            showNoteLanguage(button);
+        });
+    }
+
+    private void showNoteLanguage(TextView button) {
+        button.setText(noteLanguage.toLanguageTag().toUpperCase(Locale.ROOT));
+        button.setContentDescription(getString(R.string.sheet_note_language, Languages.name(noteLanguage)));
     }
 
     private void setUpDictation(View view) {
@@ -199,7 +218,7 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
                 new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", requireContext().getPackageName(), null))));
 
-        dictation = new Dictation(requireContext(), new Dictation.Listener() {
+        dictation = new Dictation(requireContext(), noteLanguage, new Dictation.Listener() {
             @Override
             public void onListeningChanged(boolean listening) {
                 readingPausedRow.setVisibility(listening ? View.VISIBLE : View.GONE);
@@ -218,7 +237,7 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
 
     private void addDictationField(View view, EditText input, int micId, int statusId) {
         ImageButton mic = view.findViewById(micId);
-        Dictation.Field field = new Dictation.Field(input, mic, view.findViewById(statusId), mainLanguage);
+        Dictation.Field field = new Dictation.Field(input, mic, view.findViewById(statusId));
         dictation.addField(field);
         mic.setOnClickListener(v -> {
             if (dictation.isListening(field)) {
@@ -314,7 +333,7 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         inputMeaning.setHint(R.string.sheet_translating_hint);
         showTranslateState(TranslateState.LOADING);
         WordTranslator.translate(word, args.getString(ARG_PREVIOUS, ""), args.getString(ARG_SENTENCE, ""),
-                args.getString(ARG_NEXT, ""), Languages.name(mainLanguage), new WordTranslator.Callback() {
+                args.getString(ARG_NEXT, ""), Languages.name(noteLanguage), new WordTranslator.Callback() {
                     @Override
                     public void onResult(String translation) {
                         if (!isAdded()) return;
@@ -344,7 +363,7 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         translateIcon.setImageResource(loading ? R.drawable.ic_spinner : R.drawable.ic_sparkle);
         translateLabel.setText(loading ? getString(R.string.sheet_translating)
                 : state == TranslateState.DONE ? getString(R.string.sheet_translate_again)
-                : getString(R.string.sheet_translate, Languages.name(mainLanguage)));
+                : getString(R.string.sheet_translate, Languages.name(noteLanguage)));
         translateLabel.setTextColor(ContextCompat.getColor(requireContext(),
                 loading ? R.color.text_secondary : R.color.text_primary));
     }

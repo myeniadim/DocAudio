@@ -26,6 +26,7 @@
     <string name="sheet_new_word">New word</string>
     <string name="sheet_new_question">New question</string>
     <string name="sheet_title">Sentence %1$d</string>
+    <string name="sheet_note_language">Note language: %1$s. Tap to switch.</string>
     <string name="sheet_close">Close</string>
     <string name="sheet_tab_text">Text</string>
     <string name="sheet_tab_word">Word</string>
@@ -179,7 +180,7 @@
     <string name="setting_voice_value">Device default</string>
     <string name="setting_speed">Reading speed</string>
     <string name="setting_speed_value">1x</string>
-    <string name="setting_language">Main language</string>
+    <string name="setting_language">Languages I speak</string>
     <string name="setting_theme">Theme</string>
     <string name="setting_theme_value">Light</string>
     <string name="setting_account">Account</string>
@@ -198,8 +199,8 @@
     <string name="notes_delete_message">“%1$s” will be removed from this book. This can’t be undone.</string>
     <string name="reader_language_description">Reading language: %1$s</string>
     <string name="reader_language_missing">There is no %1$s voice on this phone. Tap the language button to choose or install one.</string>
-    <string name="language_main_title">Main language</string>
-    <string name="language_main_hint">You keep your notes in this language. Dictation and word translations use it, whatever language the document is in.</string>
+    <string name="language_spoken_title">Languages I speak</string>
+    <string name="language_spoken_hint">Choose one or more. Dictation and word translations use them, and you can switch between them at the top of a note.</string>
     <string name="language_reading_title">Reading language</string>
     <string name="language_reading_hint">The language of this document. Voices come from your phone’s text-to-speech engine.</string>
     <string name="language_add_title">Add language</string>
