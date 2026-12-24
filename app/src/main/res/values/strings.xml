@@ -200,6 +200,10 @@
     <string name="notes_delete_message">“%1$s” will be removed from this book. This can’t be undone.</string>
     <string name="reader_language_description">Reading language: %1$s</string>
     <string name="reader_language_missing">There is no %1$s voice on this phone. Tap the language button to choose or install one.</string>
+    <string name="speed_title">Reading speed</string>
+    <string name="speed_description">Reading speed: %1$s</string>
+    <string name="speed_hint">Applies to every book. You can change it any time while listening.</string>
+    <string name="speed_done">Done</string>
     <string name="language_spoken_title">Languages I speak</string>
     <string name="language_spoken_hint">Choose one or more. Dictation and word translations use them, and you can switch between them at the top of a note.</string>
     <string name="language_reading_title">Reading language</string>

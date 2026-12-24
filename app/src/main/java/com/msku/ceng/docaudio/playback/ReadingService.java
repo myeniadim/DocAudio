@@ -32,6 +32,7 @@ import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.util.Languages;
 import com.msku.ceng.docaudio.util.ReaderLauncher;
+import com.msku.ceng.docaudio.util.ReadingSpeed;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -100,6 +101,11 @@ public class ReadingService extends Service {
     private boolean playing = false;
     private int utteranceCount = 0;
     private String utteranceId = "";
+    // Where the speech started in the sentence, and the word being spoken now or when it was paused.
+    private int spokenFrom = 0;
+    private int wordStart = 0;
+    // Not every engine tells which word it is speaking.
+    private boolean wordsReported = false;
 
     private Listener listener;
     private MediaSession session;
@@ -191,6 +197,11 @@ public class ReadingService extends Service {
             }
 
             @Override
+            public void onRangeStart(String id, int start, int end, int frame) {
+                handler.post(() -> onWordStarted(id, start));
+            }
+
+            @Override
             public void onError(String id) {
                 onError(id, TextToSpeech.ERROR);
             }
@@ -277,6 +288,7 @@ public class ReadingService extends Service {
         this.title = title;
         this.sentences = sentences;
         this.index = index;
+        wordStart = 0;
     }
 
     public void setLanguage(Locale language) {
@@ -284,6 +296,15 @@ public class ReadingService extends Service {
         this.language = language;
         applyLanguage();
         if (playing) speak();
+    }
+
+    /**
+     * The user has chosen another speed. The voice cannot change it while speaking, so it stops and goes on
+     * from the same word. If the engine does not report words, the speed changes with the next sentence.
+     */
+    public void onSpeedChanged() {
+        if (playing && wordsReported) speakFrom(wordStart);
+        updateSession();
     }
 
     /** The languages the phone has a voice for. Empty until the engine is ready. */
@@ -317,7 +338,7 @@ public class ReadingService extends Service {
         silentTrack.start(speech);
         if (listener != null) listener.onPlayingChanged(true);
         // Before the engine is ready this only remembers the wish; see onEngineReady and setLanguage.
-        speak();
+        speakFrom(wordStart);
     }
 
     public void pause() {
@@ -338,6 +359,7 @@ public class ReadingService extends Service {
     public void seekTo(int target) {
         if (target < 0 || target >= sentences.size()) return;
         index = target;
+        wordStart = 0;
         if (listener != null) listener.onSentenceChanged(index);
         saveProgress();
         if (playing) speak();
@@ -399,6 +421,11 @@ public class ReadingService extends Service {
     }
 
     private void speak() {
+        speakFrom(0);
+    }
+
+    // Reads the current sentence from a character on.
+    private void speakFrom(int start) {
         if (!connected || language == null) return;
         // The voice may have been installed since the last try.
         if (!voiceReady) applyLanguage();
@@ -408,10 +435,19 @@ public class ReadingService extends Service {
             return;
         }
         wakeLock.acquire(WAKE_LOCK_MS);
+        tts.setSpeechRate(ReadingSpeed.get(this) / 100f);
         utteranceId = "SENTENCE_" + ++utteranceCount;
-        if (tts.speak(sentences.get(index), TextToSpeech.QUEUE_FLUSH, null, utteranceId) != TextToSpeech.SUCCESS) {
+        spokenFrom = start;
+        wordStart = start;
+        if (tts.speak(sentences.get(index).substring(start), TextToSpeech.QUEUE_FLUSH, null, utteranceId) != TextToSpeech.SUCCESS) {
             onSentenceFailed(utteranceId, TextToSpeech.ERROR);
         }
+    }
+
+    private void onWordStarted(String id, int start) {
+        if (!id.equals(utteranceId)) return;
+        wordsReported = true;
+        wordStart = spokenFrom + start;
     }
 
     private void onSentenceDone(String id) {
@@ -422,6 +458,7 @@ public class ReadingService extends Service {
             return;
         }
         index = 0;
+        wordStart = 0;
         pause();
         leaveForeground();
         if (listener != null) listener.onFinished();
@@ -485,7 +522,8 @@ public class ReadingService extends Service {
                         | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SKIP_TO_NEXT
                         | PlaybackState.ACTION_STOP)
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                        PlaybackState.PLAYBACK_POSITION_UNKNOWN, playing ? 1 : 0)
+                        PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                        playing ? ReadingSpeed.get(this) / 100f : 0)
                 .build());
         getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification());
     }
