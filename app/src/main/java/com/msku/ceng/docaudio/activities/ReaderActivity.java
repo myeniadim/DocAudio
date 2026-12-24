@@ -36,11 +36,13 @@ import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.fragments.AddNoteSheet;
 import com.msku.ceng.docaudio.fragments.LanguageSheet;
 import com.msku.ceng.docaudio.fragments.SpeedSheet;
+import com.msku.ceng.docaudio.fragments.VoiceSheet;
 import com.msku.ceng.docaudio.playback.ReadingService;
 import com.msku.ceng.docaudio.ui.SelectionToolbar;
 import com.msku.ceng.docaudio.util.Documents;
 import com.msku.ceng.docaudio.util.Languages;
 import com.msku.ceng.docaudio.util.ReadingSpeed;
+import com.msku.ceng.docaudio.util.ReadingVoice;
 import com.msku.ceng.docaudio.util.Sentences;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
@@ -193,6 +195,10 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         getSupportFragmentManager().setFragmentResultListener(SpeedSheet.REQUEST, this, (request, result) -> {
             showSpeed();
             if (isConnected()) reading.onSpeedChanged();
+        });
+        findViewById(R.id.btnVoice).setOnClickListener(v -> chooseVoice());
+        getSupportFragmentManager().setFragmentResultListener(VoiceSheet.REQUEST, this, (request, result) -> {
+            if (isConnected()) reading.onVoiceChanged();
         });
 
         if (documentUri != null) {
@@ -403,6 +409,14 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private void chooseSpeed() {
         if (getSupportFragmentManager().findFragmentByTag("speed") != null) return;
         new SpeedSheet().show(getSupportFragmentManager(), "speed");
+    }
+
+    // Reading goes on until a voice is tried; the sheet takes the sound then.
+    private void chooseVoice() {
+        if (readingLanguage == null || sentenceList.isEmpty()
+                || getSupportFragmentManager().findFragmentByTag("voice") != null) return;
+        VoiceSheet.newInstance(readingLanguage, ReadingVoice.sample(sentenceList, currentSentenceIndex))
+                .show(getSupportFragmentManager(), "voice");
     }
 
     private void showPlaying(boolean playing) {

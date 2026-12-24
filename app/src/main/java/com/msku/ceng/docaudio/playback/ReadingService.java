@@ -33,6 +33,7 @@ import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.util.Languages;
 import com.msku.ceng.docaudio.util.ReaderLauncher;
 import com.msku.ceng.docaudio.util.ReadingSpeed;
+import com.msku.ceng.docaudio.util.ReadingVoice;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -307,6 +308,15 @@ public class ReadingService extends Service {
         updateSession();
     }
 
+    /** The user has chosen another voice. Like a new speed, it goes on from the same word. */
+    public void onVoiceChanged() {
+        applyLanguage();
+        boolean goOn = playing && wordsReported;
+        // The new voice has to show for itself that it reports words.
+        wordsReported = false;
+        if (goOn) speakFrom(wordStart);
+    }
+
     /** The languages the phone has a voice for. Empty until the engine is ready. */
     public List<Locale> availableLanguages() {
         List<Locale> voices = new ArrayList<>();
@@ -417,7 +427,8 @@ public class ReadingService extends Service {
     }
 
     private void applyLanguage() {
-        voiceReady = connected && language != null && tts.setLanguage(language) >= TextToSpeech.LANG_AVAILABLE;
+        voiceReady = connected && language != null
+                && ReadingVoice.apply(tts, language, ReadingVoice.get(this, language));
     }
 
     private void speak() {
