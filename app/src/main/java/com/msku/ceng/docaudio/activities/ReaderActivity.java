@@ -1,11 +1,11 @@
 package com.msku.ceng.docaudio.activities;
 
+import android.content.ComponentName;
 import android.content.Intent;
+import android.content.ServiceConnection;
 import android.net.Uri;
 import android.os.Bundle;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
-import android.util.Log;
+import android.os.IBinder;
 import android.text.Layout;
 import android.text.Spannable;
 import android.text.SpannableString;
@@ -35,6 +35,7 @@ import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.fragments.AddNoteSheet;
 import com.msku.ceng.docaudio.fragments.LanguageSheet;
+import com.msku.ceng.docaudio.playback.ReadingService;
 import com.msku.ceng.docaudio.ui.SelectionToolbar;
 import com.msku.ceng.docaudio.util.Documents;
 import com.msku.ceng.docaudio.util.Languages;
@@ -56,18 +57,27 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 
-public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Host {
+public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Host, ReadingService.Listener {
 
     private TextView txtBookText, txtStatusInfo, txtDocTitle;
     private MaterialButton btnPlayPause;
     private Button btnPrev, btnNext, btnBack;
     private LinearProgressIndicator readingProgress;
 
-    private TextToSpeech tts;
-    private boolean isTtsConnected = false;
-    // True once the engine speaks the reading language.
-    private boolean isTtsReady = false;
-    private boolean isPlaying = false;
+    // Reads the text aloud and goes on when this screen is closed. Null until it is connected.
+    private ReadingService reading;
+    private final ServiceConnection readingConnection = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder binder) {
+            reading = ((ReadingService.LocalBinder) binder).getService();
+            connectReading();
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            reading = null;
+        }
+    };
 
     private String fullPageText = "";
 
@@ -84,6 +94,9 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     public static final String EXTRA_RESUME_SENTENCE = "resumeSentence";
     private int pendingOffset = -1;
     private int pendingSentence = -1;
+    private boolean openedFromNote = false;
+    // Play was pressed while the document was still loading.
+    private boolean playWhenConnected = false;
     private MaterialButton btnLanguage;
     private SelectionToolbar selectionToolbar;
 
@@ -167,6 +180,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         });
         Uri documentUri = getIntent().getData();
         pendingOffset = getIntent().getIntExtra(EXTRA_JUMP_OFFSET, -1);
+        openedFromNote = pendingOffset >= 0;
         pendingSentence = getIntent().getIntExtra(EXTRA_RESUME_SENTENCE, -1);
         btnLanguage.setOnClickListener(v -> chooseLanguage());
         getSupportFragmentManager().setFragmentResultListener(LanguageSheet.REQUEST, this,
@@ -183,24 +197,17 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             setText(getString(isEnglishSample ? R.string.reader_sample_english : R.string.reader_sample_turkish));
         }
 
-        // TTS başlat
-        initTTS();
+        bindService(new Intent(this, ReadingService.class), readingConnection, BIND_AUTO_CREATE);
 
         // Buton tıklamaları
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
 
         btnNext.setOnClickListener(v -> {
-            if (currentSentenceIndex < sentenceList.size() - 1) {
-                currentSentenceIndex++;
-                speakCurrentSentence();
-            }
+            if (isConnected()) reading.next();
         });
 
         btnPrev.setOnClickListener(v -> {
-            if (currentSentenceIndex > 0) {
-                currentSentenceIndex--;
-                speakCurrentSentence();
-            }
+            if (isConnected()) reading.previous();
         });
     }
 
@@ -296,10 +303,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         loadNotes();
         Intent data = result.getData();
         if (result.getResultCode() == RESULT_OK && data != null && data.hasExtra(NotesActivity.EXTRA_OFFSET)) {
-            int index = sentenceIndexAt(data.getIntExtra(NotesActivity.EXTRA_OFFSET, 0));
-            currentSentenceIndex = index;
-            highlightSentence(index);
-            showProgress(index + 1);
+            goToSentence(sentenceIndexAt(data.getIntExtra(NotesActivity.EXTRA_OFFSET, 0)));
         }
     }
 
@@ -363,37 +367,15 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         readingLanguage = language;
         btnLanguage.setText(language.toLanguageTag().toUpperCase(Locale.ROOT));
         btnLanguage.setContentDescription(getString(R.string.reader_language_description, Languages.name(language)));
-        applyLanguage();
-    }
-
-    // Called when the engine connects and when the language changes, whichever comes last does the work.
-    private void applyLanguage() {
-        if (!isTtsConnected || readingLanguage == null) return;
-        isTtsReady = tts.setLanguage(readingLanguage) >= TextToSpeech.LANG_AVAILABLE;
-    }
-
-    private boolean canSpeak() {
-        if (isTtsConnected && readingLanguage != null && !isTtsReady) {
-            // The voice may have been installed since the last try.
-            applyLanguage();
-            if (!isTtsReady) {
-                Toast.makeText(this, getString(R.string.reader_language_missing, Languages.name(readingLanguage)),
-                        Toast.LENGTH_LONG).show();
-            }
-        }
-        return isTtsReady;
+        if (isConnected()) reading.setLanguage(language);
     }
 
     // Offers the languages the phone has a voice for.
     private void chooseLanguage() {
-        if (!isTtsConnected || readingLanguage == null
+        if (reading == null || readingLanguage == null
                 || getSupportFragmentManager().findFragmentByTag("language") != null) return;
         pauseReading();
-        List<Locale> voices = new ArrayList<>();
-        for (Locale language : Languages.all()) {
-            if (tts.isLanguageAvailable(language) >= TextToSpeech.LANG_AVAILABLE) voices.add(language);
-        }
-        LanguageSheet.forReading(this, voices, readingLanguage).show(getSupportFragmentManager(), "language");
+        LanguageSheet.forReading(this, reading.availableLanguages(), readingLanguage).show(getSupportFragmentManager(), "language");
     }
 
     private void onLanguageChosen(String tag) {
@@ -413,89 +395,87 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         readingProgress.setProgress(sentenceNumber, true);
     }
 
-    private void initTTS() {
-        tts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) {
-                isTtsConnected = true;
-                setupUtteranceListener();
-                applyLanguage();
+    // Hands the text to the reading service, or picks up a reading of the same document that is going on.
+    // Called when the service connects and when the text is ready, whichever comes last does the work.
+    private void connectReading() {
+        if (reading == null || sentenceList.isEmpty()) return;
+        reading.setListener(this);
+        if (reading.isOpen(documentKey)) {
+            if (openedFromNote) {
+                reading.pause();
+                reading.seekTo(currentSentenceIndex);
+            } else {
+                currentSentenceIndex = reading.getIndex();
+                showProgress(currentSentenceIndex + 1);
+                // The text may not have been laid out yet, so scroll once it has.
+                txtBookText.post(() -> highlightSentence(currentSentenceIndex));
             }
-        });
+        } else {
+            reading.open(documentKey, txtDocTitle.getText().toString(), sentenceList, currentSentenceIndex);
+        }
+        if (readingLanguage != null) reading.setLanguage(readingLanguage);
+        showPlaying(reading.isPlaying());
+        if (playWhenConnected) reading.play();
+        playWhenConnected = false;
     }
 
-    private void setupUtteranceListener() {
-        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-            @Override
-            public void onStart(String utteranceId) {
-                runOnUiThread(() -> {
-                    highlightSentence(currentSentenceIndex);
-                    showProgress(currentSentenceIndex + 1);
-                });
-            }
+    @Override
+    public void onSentenceChanged(int index) {
+        currentSentenceIndex = index;
+        highlightSentence(index);
+        showProgress(index + 1);
+    }
 
-            @Override
-            public void onDone(String utteranceId) {
-                if (isPlaying) {
-                    currentSentenceIndex++;
-                    if (currentSentenceIndex < sentenceList.size()) {
-                        speakCurrentSentence();
-                    } else {
-                        runOnUiThread(() -> {
-                            pauseReading();
-                            currentSentenceIndex = 0;
-                            clearHighlight();
-                            txtStatusInfo.setText(R.string.reader_finished);
-                            readingProgress.setProgress(0, false);
-                        });
-                    }
-                }
-            }
+    @Override
+    public void onPlayingChanged(boolean playing) {
+        showPlaying(playing);
+        if (playing) onSentenceChanged(currentSentenceIndex);
+    }
 
-            @Override
-            public void onError(String utteranceId) {
-                onError(utteranceId, TextToSpeech.ERROR);
-            }
+    @Override
+    public void onFinished() {
+        currentSentenceIndex = 0;
+        clearHighlight();
+        txtStatusInfo.setText(R.string.reader_finished);
+        readingProgress.setProgress(0, false);
+    }
 
-            @Override
-            public void onError(String utteranceId, int errorCode) {
-                Log.e("ReaderActivity", "TTS error " + errorCode + " for " + utteranceId);
-                runOnUiThread(() -> {
-                    pauseReading();
-                    Toast.makeText(ReaderActivity.this,
-                            getString(R.string.reader_tts_error, Languages.name(readingLanguage)), Toast.LENGTH_LONG).show();
-                });
-            }
-        });
+    @Override
+    public void onVoiceMissing(Locale language) {
+        Toast.makeText(this, getString(R.string.reader_language_missing, Languages.name(language)),
+                Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    public void onSpeechFailed(Locale language) {
+        Toast.makeText(this, getString(R.string.reader_tts_error, Languages.name(language)),
+                Toast.LENGTH_LONG).show();
     }
 
     private void togglePlayPause() {
-        if (isPlaying) {
-            pauseReading();
+        if (!isConnected()) {
+            playWhenConnected = !playWhenConnected;
+            showPlaying(playWhenConnected);
+        } else if (reading.isPlaying()) {
+            reading.pause();
         } else {
-            startReading();
+            reading.play();
         }
-    }
-
-    private void startReading() {
-        if (!canSpeak()) return;
-        isPlaying = true;
-        showPlaying(true);
-        speakCurrentSentence();
     }
 
     private void pauseReading() {
-        isPlaying = false;
-        showPlaying(false);
-        if (tts != null) {
-            tts.stop();
-        }
+        if (isConnected()) reading.pause();
     }
 
-    private void speakCurrentSentence() {
-        if (currentSentenceIndex < sentenceList.size() && canSpeak()) {
-            String sentence = sentenceList.get(currentSentenceIndex);
-            tts.speak(sentence, TextToSpeech.QUEUE_FLUSH, null, "UTTERANCE_" + currentSentenceIndex);
-        }
+    // Until this document is handed over, the service may still be reading another one.
+    private boolean isConnected() {
+        return reading != null && reading.isOpen(documentKey);
+    }
+
+    // Moves without starting to read. The service keeps the position.
+    private void goToSentence(int index) {
+        if (isConnected()) reading.seekTo(index);
+        else onSentenceChanged(index);
     }
 
     private void loadDocument(Uri uri) {
@@ -521,6 +501,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     }
 
     private void showLoadError(int messageRes) {
+        playWhenConnected = false;
+        showPlaying(false);
         txtStatusInfo.setText(messageRes);
         Toast.makeText(this, messageRes, Toast.LENGTH_LONG).show();
     }
@@ -608,6 +590,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         loadNotes();
         loadLanguage(text);
         applyPendingJump();
+        connectReading();
     }
 
     // Opened from a note or from "continue listening": show that sentence without starting to read.
@@ -649,8 +632,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
                 if (txtBookText.hasSelection() || layout == null || sentenceList.isEmpty()) return false;
                 int line = layout.getLineForVertical((int) e.getY());
                 int offset = layout.getOffsetForHorizontal(line, e.getX());
-                currentSentenceIndex = sentenceIndexAt(offset);
-                startReading();
+                goToSentence(sentenceIndexAt(offset));
+                if (isConnected()) reading.play();
                 return true;
             }
         });
@@ -711,10 +694,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         if (selectionToolbar != null) {
             selectionToolbar.dismiss();
         }
-        if (tts != null) {
-            tts.stop();
-            tts.shutdown();
-        }
+        if (reading != null && !isChangingConfigurations()) reading.onReaderClosed(this);
+        unbindService(readingConnection);
         super.onDestroy();
     }
 }

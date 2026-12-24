@@ -25,6 +25,7 @@ import com.msku.ceng.docaudio.activities.ReaderActivity;
 import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Book;
 import com.msku.ceng.docaudio.data.DocCount;
+import com.msku.ceng.docaudio.playback.ReadingService;
 import com.msku.ceng.docaudio.ui.Messages;
 import com.msku.ceng.docaudio.ui.NoteDialogs;
 import com.msku.ceng.docaudio.util.Documents;
@@ -198,6 +199,7 @@ public class LibraryFragment extends Fragment {
     // Deletes the book with its notes. The file itself is not touched, only our access to it is given up.
     private void removeBook(Book book) {
         final Context app = requireContext().getApplicationContext();
+        ReadingService.close(book.docKey);
         executor.execute(() -> {
             AppDatabase.get(app).deleteBook(book.docKey);
             try {
