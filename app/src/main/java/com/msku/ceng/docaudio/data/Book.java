@@ -26,6 +26,9 @@ public class Book {
     public int sentenceIndex;
     public int sentenceCount;
 
+    /** Language tag of the text, or null while the user has not chosen one. */
+    public String language;
+
     public long lastOpenedAt;
     public long addedAt;
 

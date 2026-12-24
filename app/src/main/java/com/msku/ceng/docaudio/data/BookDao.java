@@ -20,6 +20,12 @@ public interface BookDao {
     @Query("UPDATE books SET sentenceIndex = :index, sentenceCount = :count, lastOpenedAt = :time WHERE docKey = :docKey")
     void saveProgress(String docKey, int index, int count, long time);
 
+    @Query("SELECT language FROM books WHERE docKey = :docKey")
+    String language(String docKey);
+
+    @Query("UPDATE books SET language = :language WHERE docKey = :docKey")
+    void setLanguage(String docKey, String language);
+
     @Query("DELETE FROM books WHERE docKey = :docKey")
     void delete(String docKey);
 

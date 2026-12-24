@@ -4,7 +4,7 @@
     <string name="main_open_document">Open document (PDF / TXT)</string>
     <string name="main_sample_text">Try sample text</string>
     <string name="reader_loading">Loading document…</string>
-    <string name="reader_tts_error">Speech failed. Make sure a Turkish text-to-speech voice is installed.</string>
+    <string name="reader_tts_error">Speech failed. Make sure a %1$s text-to-speech voice is installed.</string>
     <string name="reader_load_failed">Could not read this document</string>
     <string name="reader_empty_document">No readable text found. Scanned PDFs are not supported yet.</string>
     <string name="reader_overline">NOW READING</string>
@@ -26,6 +26,7 @@
     <string name="sheet_new_word">New word</string>
     <string name="sheet_new_question">New question</string>
     <string name="sheet_title">Sentence %1$d</string>
+    <string name="sheet_note_language">Note language: %1$s. Tap to switch.</string>
     <string name="sheet_close">Close</string>
     <string name="sheet_tab_text">Text</string>
     <string name="sheet_tab_word">Word</string>
@@ -35,7 +36,7 @@
     <string name="sheet_label_meaning">Meaning</string>
     <string name="sheet_label_question">Question</string>
     <string name="sheet_label_answer">Answer (optional)</string>
-    <string name="sheet_hint_note">What do you want to remember?</string>
+    <string name="sheet_hint_note">Write your note, or tap the mic and speak</string>
     <string name="sheet_hint_word">The word</string>
     <string name="sheet_hint_meaning">Type a meaning</string>
     <string name="sheet_hint_question">Ask yourself something</string>
@@ -44,7 +45,20 @@
     <string name="sheet_cancel">Cancel</string>
     <string name="sheet_save">Save note</string>
     <string name="note_saved">Note saved</string>
-    <string name="sheet_translate">Translate to Turkish</string>
+    <string name="dictation_start">Dictate</string>
+    <string name="dictation_stop">Stop dictating</string>
+    <string name="dictation_listening">Listening · %1$s</string>
+    <string name="dictation_reading_paused">Reading is paused while you dictate</string>
+    <string name="dictation_no_speech">Didn’t catch that. Tap the mic and try again.</string>
+    <string name="dictation_no_network">Dictation needs an internet connection. Check it and try again.</string>
+    <string name="dictation_language_missing">%1$s speech recognition is not installed on this phone.</string>
+    <string name="dictation_unavailable">This phone has no speech recognition.</string>
+    <string name="dictation_failed">Dictation did not work. Tap the mic and try again.</string>
+    <string name="dictation_mic_off">Microphone is off</string>
+    <string name="dictation_mic_off_message">Microphone access is off. You can still type your note.</string>
+    <string name="dictation_open_settings">Open settings</string>
+
+    <string name="sheet_translate">Translate to %1$s</string>
     <string name="sheet_translate_again">Translate again</string>
     <string name="sheet_translating">Translating…</string>
     <string name="sheet_translating_hint">Reading the sentence…</string>
@@ -160,14 +174,13 @@
     <string name="profile_stat_books">Books</string>
     <string name="profile_stat_notes">Notes</string>
     <string name="profile_stat_words">Words</string>
-    <string name="profile_settings">Settings · coming soon</string>
-    <string name="settings_soon">Settings are coming soon.</string>
+    <string name="profile_settings">Settings</string>
+    <string name="settings_soon">This setting is coming soon.</string>
     <string name="setting_voice">Voice</string>
     <string name="setting_voice_value">Device default</string>
     <string name="setting_speed">Reading speed</string>
     <string name="setting_speed_value">1x</string>
-    <string name="setting_language">Language</string>
-    <string name="setting_language_value">English</string>
+    <string name="setting_language">Languages I speak</string>
     <string name="setting_theme">Theme</string>
     <string name="setting_theme_value">Light</string>
     <string name="setting_account">Account</string>
@@ -184,8 +197,14 @@
     <string name="notes_empty">No notes yet. Select text in the reader to add one.</string>
     <string name="notes_delete_title">Delete this note?</string>
     <string name="notes_delete_message">“%1$s” will be removed from this book. This can’t be undone.</string>
-    <string name="reader_language_description">Reading language</string>
-    <string name="reader_language_missing">This voice is not installed on your device.</string>
+    <string name="reader_language_description">Reading language: %1$s</string>
+    <string name="reader_language_missing">There is no %1$s voice on this phone. Tap the language button to choose or install one.</string>
+    <string name="language_spoken_title">Languages I speak</string>
+    <string name="language_spoken_hint">Choose one or more. Dictation and word translations use them, and you can switch between them at the top of a note.</string>
+    <string name="language_reading_title">Reading language</string>
+    <string name="language_reading_hint">The language of this document. Voices come from your phone’s text-to-speech engine.</string>
+    <string name="language_add_title">Add language</string>
+    <string name="language_install">Install more voices</string>
     <string name="reader_sample_turkish">Yapay zeka destekli sesli kitap projesine hoş geldiniz. Bu sistem metinleri cümle düzeyinde analiz eder ve seslendirir. Herhangi bir cümleye doğrudan parmağınızla dokunarak oradan dinlemeye başlayabilirsiniz. Alt kısımdaki butonlar sayesinde cümleler arasında podcast gibi kolayca gezinebilirsiniz. Bir kelimeyi seçerek ona not ekleyebilirsiniz.</string>
     <string name="reader_sample_english">She spoke quietly, but the whole room fell silent. Nobody dared to interrupt her. The evidence was overwhelming, and the committee had no choice but to reconsider its decision. Some members were reluctant to admit their mistake. In the end, a fragile compromise emerged from the debate.</string>
 </resources>

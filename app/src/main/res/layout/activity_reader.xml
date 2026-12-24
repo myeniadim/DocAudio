@@ -95,7 +95,6 @@
             android:layout_width="wrap_content"
             android:layout_height="44dp"
             android:layout_marginStart="8dp"
-            android:contentDescription="@string/reader_language_description"
             android:insetLeft="0dp"
             android:insetTop="0dp"
             android:insetRight="0dp"

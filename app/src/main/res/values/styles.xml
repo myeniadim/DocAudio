@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Small uppercase label above a field. -->
     <style name="DocAudio.FieldLabel" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:letterSpacing">0.1</item>
         <item name="android:textAllCaps">true</item>
+        <!-- English capitals, also on a Turkish phone (i becomes I, not İ). -->
+        <item name="android:textLocale" tools:targetApi="29">en</item>
         <item name="android:textColor">@color/text_secondary</item>
         <item name="android:textSize">11sp</item>
         <item name="android:textStyle">bold</item>
@@ -54,6 +56,8 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:letterSpacing">0.1</item>
         <item name="android:textAllCaps">true</item>
+        <!-- English capitals, also on a Turkish phone (i becomes I, not İ). -->
+        <item name="android:textLocale" tools:targetApi="29">en</item>
         <item name="android:textColor">@color/text_secondary</item>
         <item name="android:textSize">11sp</item>
         <item name="android:textStyle">bold</item>
@@ -198,5 +202,21 @@
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textColorHint">@color/text_disabled</item>
         <item name="android:textSize">15sp</item>
+    </style>
+
+    <!-- Input with a small microphone in its bottom corner. -->
+    <style name="DocAudio.Input.Dictation">
+        <item name="android:paddingEnd">52dp</item>
+        <item name="android:gravity">top</item>
+        <item name="android:inputType">textCapSentences|textMultiLine</item>
+        <item name="android:minLines">2</item>
+    </style>
+
+    <style name="DocAudio.MicCorner" parent="">
+        <item name="android:layout_width">32dp</item>
+        <item name="android:layout_height">32dp</item>
+        <item name="android:layout_gravity">bottom|end</item>
+        <item name="android:layout_margin">8dp</item>
+        <item name="android:foreground">?attr/selectableItemBackground</item>
     </style>
 </resources>

@@ -34,8 +34,11 @@ import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.fragments.AddNoteSheet;
+import com.msku.ceng.docaudio.fragments.LanguageSheet;
 import com.msku.ceng.docaudio.ui.SelectionToolbar;
 import com.msku.ceng.docaudio.util.Documents;
+import com.msku.ceng.docaudio.util.Languages;
+import com.msku.ceng.docaudio.util.Sentences;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.text.PDFTextStripper;
@@ -52,7 +55,6 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Host {
 
@@ -62,16 +64,16 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private LinearProgressIndicator readingProgress;
 
     private TextToSpeech tts;
+    private boolean isTtsConnected = false;
+    // True once the engine speaks the reading language.
     private boolean isTtsReady = false;
     private boolean isPlaying = false;
 
     private String fullPageText = "";
 
-    // Language the text is read in. Turkish by default; the TR/EN button switches it.
-    private static final Locale TURKISH = new Locale("tr", "TR");
-    private static final Locale ENGLISH = Locale.US;
-    private Locale readingLocale = TURKISH;
-    private boolean isSample = false;
+    // Language the text is read in: the one chosen for this book, or a guess from the text. Null until known.
+    private Locale readingLanguage;
+    private boolean isEnglishSample = false;
 
     // Extras the library and the Notes tab use to open the reader.
     /** "tr" or "en": which built-in sample to show (used when no document is given). */
@@ -85,7 +87,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private MaterialButton btnLanguage;
     private SelectionToolbar selectionToolbar;
 
-    // Notes are stored per document; a sample text has its own key per language.
+    // Notes are stored per document; each sample text has its own key.
     private String documentKey = "";
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
 
@@ -95,8 +97,6 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private final ActivityResultLauncher<Intent> notesLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onNotesClosed);
 
-    // A sentence boundary is end punctuation followed by whitespace, or a blank line.
-    private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?])\\s+|\\n\\s*\\n");
     // Keeps every TTS request well below TextToSpeech.getMaxSpeechInputLength().
     private static final int MAX_SENTENCE_LENGTH = 500;
 
@@ -166,22 +166,21 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             notesLauncher.launch(intent);
         });
         Uri documentUri = getIntent().getData();
-        if (documentUri == null && "en".equals(getIntent().getStringExtra(EXTRA_SAMPLE_LANGUAGE))) {
-            readingLocale = ENGLISH;
-        }
         pendingOffset = getIntent().getIntExtra(EXTRA_JUMP_OFFSET, -1);
         pendingSentence = getIntent().getIntExtra(EXTRA_RESUME_SENTENCE, -1);
-        btnLanguage.setText(readingLocale == TURKISH ? "TR" : "EN");
-        btnLanguage.setOnClickListener(v -> switchLanguage());
+        btnLanguage.setOnClickListener(v -> chooseLanguage());
+        getSupportFragmentManager().setFragmentResultListener(LanguageSheet.REQUEST, this,
+                (request, result) -> onLanguageChosen(result.getString(LanguageSheet.RESULT_LANGUAGE, "")));
 
         if (documentUri != null) {
             documentKey = documentUri.toString();
             txtDocTitle.setText(Documents.displayName(this, documentUri, getString(R.string.reader_sample_title)));
             loadDocument(documentUri);
         } else {
-            isSample = true;
-            txtDocTitle.setText(sampleTitle());
-            showSample();
+            isEnglishSample = "en".equals(getIntent().getStringExtra(EXTRA_SAMPLE_LANGUAGE));
+            documentKey = isEnglishSample ? "sample-en" : "sample-tr";
+            txtDocTitle.setText(isEnglishSample ? R.string.library_sample_english : R.string.library_sample_turkish);
+            setText(getString(isEnglishSample ? R.string.reader_sample_english : R.string.reader_sample_turkish));
         }
 
         // TTS başlat
@@ -206,7 +205,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     }
 
     private String currentDocumentKey() {
-        return isSample ? "sample-" + (readingLocale == TURKISH ? "tr" : "en") : documentKey;
+        return documentKey;
     }
 
     // A highlight is saved straight away; the other actions open the add-note sheet.
@@ -346,32 +345,61 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         noteSpans.put(span, note);
     }
 
-    // The sample is named like in the library: Turkish sample or English sample.
-    private String sampleTitle() {
-        return getString(readingLocale == TURKISH ? R.string.library_sample_turkish : R.string.library_sample_english);
+    // The language chosen for this book, otherwise a guess from the text, otherwise the user's own.
+    private void loadLanguage(String text) {
+        dbExecutor.execute(() -> {
+            String saved = AppDatabase.get(this).bookDao().language(documentKey);
+            Locale guess = saved != null ? Locale.forLanguageTag(saved) : Languages.detect(this, text);
+            Locale language = guess != null ? guess : Languages.forNotes(this);
+            Languages.add(this, language);
+            runOnUiThread(() -> {
+                // The user may have chosen one in the meantime.
+                if (!isDestroyed() && readingLanguage == null) setReadingLanguage(language);
+            });
+        });
     }
 
-    private void showSample() {
-        setText(getString(readingLocale == TURKISH ? R.string.reader_sample_turkish : R.string.reader_sample_english));
+    private void setReadingLanguage(Locale language) {
+        readingLanguage = language;
+        btnLanguage.setText(language.toLanguageTag().toUpperCase(Locale.ROOT));
+        btnLanguage.setContentDescription(getString(R.string.reader_language_description, Languages.name(language)));
+        applyLanguage();
     }
 
-    // Switches the voice between Turkish and English. The sample text follows the language.
-    private void switchLanguage() {
-        if (!isTtsReady) return;
-        Locale target = readingLocale == TURKISH ? ENGLISH : TURKISH;
-        int result = tts.setLanguage(target);
-        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-            tts.setLanguage(readingLocale);
-            Toast.makeText(this, R.string.reader_language_missing, Toast.LENGTH_LONG).show();
-            return;
+    // Called when the engine connects and when the language changes, whichever comes last does the work.
+    private void applyLanguage() {
+        if (!isTtsConnected || readingLanguage == null) return;
+        isTtsReady = tts.setLanguage(readingLanguage) >= TextToSpeech.LANG_AVAILABLE;
+    }
+
+    private boolean canSpeak() {
+        if (isTtsConnected && readingLanguage != null && !isTtsReady) {
+            // The voice may have been installed since the last try.
+            applyLanguage();
+            if (!isTtsReady) {
+                Toast.makeText(this, getString(R.string.reader_language_missing, Languages.name(readingLanguage)),
+                        Toast.LENGTH_LONG).show();
+            }
         }
+        return isTtsReady;
+    }
+
+    // Offers the languages the phone has a voice for.
+    private void chooseLanguage() {
+        if (!isTtsConnected || readingLanguage == null
+                || getSupportFragmentManager().findFragmentByTag("language") != null) return;
         pauseReading();
-        readingLocale = target;
-        btnLanguage.setText(readingLocale == TURKISH ? "TR" : "EN");
-        if (isSample) {
-            txtDocTitle.setText(sampleTitle());
-            showSample();
+        List<Locale> voices = new ArrayList<>();
+        for (Locale language : Languages.all()) {
+            if (tts.isLanguageAvailable(language) >= TextToSpeech.LANG_AVAILABLE) voices.add(language);
         }
+        LanguageSheet.forReading(this, voices, readingLanguage).show(getSupportFragmentManager(), "language");
+    }
+
+    private void onLanguageChosen(String tag) {
+        pauseReading();
+        setReadingLanguage(Locale.forLanguageTag(tag));
+        dbExecutor.execute(() -> AppDatabase.get(this).bookDao().setLanguage(documentKey, tag));
     }
 
     private void showPlaying(boolean playing) {
@@ -388,11 +416,9 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private void initTTS() {
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
-                int result = tts.setLanguage(readingLocale);
-                if (result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) {
-                    isTtsReady = true;
-                    setupUtteranceListener();
-                }
+                isTtsConnected = true;
+                setupUtteranceListener();
+                applyLanguage();
             }
         });
     }
@@ -435,7 +461,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
                 Log.e("ReaderActivity", "TTS error " + errorCode + " for " + utteranceId);
                 runOnUiThread(() -> {
                     pauseReading();
-                    Toast.makeText(ReaderActivity.this, R.string.reader_tts_error, Toast.LENGTH_LONG).show();
+                    Toast.makeText(ReaderActivity.this,
+                            getString(R.string.reader_tts_error, Languages.name(readingLanguage)), Toast.LENGTH_LONG).show();
                 });
             }
         });
@@ -450,7 +477,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     }
 
     private void startReading() {
-        if (!isTtsReady) return;
+        if (!canSpeak()) return;
         isPlaying = true;
         showPlaying(true);
         speakCurrentSentence();
@@ -465,7 +492,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     }
 
     private void speakCurrentSentence() {
-        if (currentSentenceIndex < sentenceList.size()) {
+        if (currentSentenceIndex < sentenceList.size() && canSpeak()) {
             String sentence = sentenceList.get(currentSentenceIndex);
             tts.speak(sentence, TextToSpeech.QUEUE_FLUSH, null, "UTTERANCE_" + currentSentenceIndex);
         }
@@ -533,7 +560,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private void splitSentences(String text) {
         List<String> sentences = new ArrayList<>();
         List<Integer> starts = new ArrayList<>();
-        Matcher matcher = SENTENCE_BREAK.matcher(text);
+        Matcher matcher = Sentences.BREAK.matcher(text);
         int segmentStart = 0;
         while (matcher.find()) {
             addSegment(text, segmentStart, matcher.start(), sentences, starts);
@@ -579,6 +606,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         scrollView.scrollTo(0, 0);
         showProgress(0);
         loadNotes();
+        loadLanguage(text);
         applyPendingJump();
     }
 

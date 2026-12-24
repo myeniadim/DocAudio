@@ -1,10 +1,15 @@
 package com.msku.ceng.docaudio.fragments;
 
+import android.Manifest;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -16,10 +21,13 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.graphics.Typeface;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -31,6 +39,10 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.ai.WordTranslator;
 import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.ui.Dictation;
+import com.msku.ceng.docaudio.util.Languages;
+
+import java.util.Locale;
 
 /** Bottom sheet for creating a text, word or question note from the selected text. */
 public class AddNoteSheet extends BottomSheetDialogFragment {
@@ -69,6 +81,15 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
     private TextView translateLabel;
     private CharSequence meaningBeforeAi = "";
     private boolean translating = false;
+
+    // The notes are kept in a language the user speaks, whatever language the document is in.
+    private Locale noteLanguage;
+
+    private Dictation dictation;
+    private Dictation.Field askedField;
+    private View readingPausedRow, micBanner;
+    private final ActivityResultLauncher<String> askForMic = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), this::onMicAnswer);
 
     /**
      * @param noteType   one of the Note.TYPE_* values (TEXT, WORD or QUESTION) to start with
@@ -163,8 +184,100 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         inputWord.addTextChangedListener(watcher);
         inputQuestion.addTextChangedListener(watcher);
 
+        noteLanguage = Languages.forNotes(requireContext());
+        showTranslateState(TranslateState.IDLE);
+        setUpDictation(view);
+        setUpNoteLanguage(view.findViewById(R.id.btnNoteLanguage));
+
         selectType(args.getString(ARG_TYPE, Note.TYPE_TEXT));
         return view;
+    }
+
+    // Someone who speaks more than one language can switch: dictation and the translation follow.
+    private void setUpNoteLanguage(TextView button) {
+        button.setVisibility(Languages.spoken(requireContext()).size() > 1 ? View.VISIBLE : View.GONE);
+        showNoteLanguage(button);
+        button.setOnClickListener(v -> {
+            if (translating) return;
+            noteLanguage = Languages.nextForNotes(requireContext());
+            dictation.setLanguage(noteLanguage);
+            showTranslateState(TranslateState.IDLE);
+            showNoteLanguage(button);
+        });
+    }
+
+    private void showNoteLanguage(TextView button) {
+        button.setText(noteLanguage.toLanguageTag().toUpperCase(Locale.ROOT));
+        button.setContentDescription(getString(R.string.sheet_note_language, Languages.name(noteLanguage)));
+    }
+
+    private void setUpDictation(View view) {
+        readingPausedRow = view.findViewById(R.id.readingPausedRow);
+        micBanner = view.findViewById(R.id.micBanner);
+        view.findViewById(R.id.btnMicSettings).setOnClickListener(v -> startActivity(
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", requireContext().getPackageName(), null))));
+
+        dictation = new Dictation(requireContext(), noteLanguage, new Dictation.Listener() {
+            @Override
+            public void onListeningChanged(boolean listening) {
+                readingPausedRow.setVisibility(listening ? View.VISIBLE : View.GONE);
+            }
+
+            @Override
+            public void onPermissionMissing() {
+                showMicOff(true);
+            }
+        });
+        addDictationField(view, inputNote, R.id.micNote, R.id.statusNote);
+        addDictationField(view, inputMeaning, R.id.micMeaning, R.id.statusMeaning);
+        addDictationField(view, inputQuestion, R.id.micQuestion, R.id.statusQuestion);
+        addDictationField(view, inputAnswer, R.id.micAnswer, R.id.statusAnswer);
+    }
+
+    private void addDictationField(View view, EditText input, int micId, int statusId) {
+        ImageButton mic = view.findViewById(micId);
+        Dictation.Field field = new Dictation.Field(input, mic, view.findViewById(statusId));
+        dictation.addField(field);
+        mic.setOnClickListener(v -> {
+            if (dictation.isListening(field)) {
+                dictation.stop();
+            } else if (hasMicPermission()) {
+                dictation.start(field);
+            } else {
+                askedField = field;
+                askForMic.launch(Manifest.permission.RECORD_AUDIO);
+            }
+        });
+    }
+
+    private boolean hasMicPermission() {
+        return ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void onMicAnswer(boolean granted) {
+        showMicOff(!granted);
+        if (granted && askedField != null) dictation.start(askedField);
+        askedField = null;
+    }
+
+    private void showMicOff(boolean off) {
+        dictation.showMicOff(off);
+        micBanner.setVisibility(off ? View.VISIBLE : View.GONE);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // The permission may have been given in the settings.
+        if (micBanner.getVisibility() == View.VISIBLE && hasMicPermission()) showMicOff(false);
+    }
+
+    @Override
+    public void onStop() {
+        dictation.cancel();
+        super.onStop();
     }
 
     @NonNull
@@ -220,7 +333,7 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         inputMeaning.setHint(R.string.sheet_translating_hint);
         showTranslateState(TranslateState.LOADING);
         WordTranslator.translate(word, args.getString(ARG_PREVIOUS, ""), args.getString(ARG_SENTENCE, ""),
-                args.getString(ARG_NEXT, ""), new WordTranslator.Callback() {
+                args.getString(ARG_NEXT, ""), Languages.name(noteLanguage), new WordTranslator.Callback() {
                     @Override
                     public void onResult(String translation) {
                         if (!isAdded()) return;
@@ -248,8 +361,9 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         boolean loading = state == TranslateState.LOADING;
         btnTranslate.setBackgroundResource(loading ? R.drawable.bg_ai_button_busy : R.drawable.bg_ai_button);
         translateIcon.setImageResource(loading ? R.drawable.ic_spinner : R.drawable.ic_sparkle);
-        translateLabel.setText(loading ? R.string.sheet_translating
-                : state == TranslateState.DONE ? R.string.sheet_translate_again : R.string.sheet_translate);
+        translateLabel.setText(loading ? getString(R.string.sheet_translating)
+                : state == TranslateState.DONE ? getString(R.string.sheet_translate_again)
+                : getString(R.string.sheet_translate, Languages.name(noteLanguage)));
         translateLabel.setTextColor(ContextCompat.getColor(requireContext(),
                 loading ? R.color.text_secondary : R.color.text_primary));
     }
@@ -269,6 +383,7 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
     }
 
     private void selectType(String newType) {
+        dictation.cancel();
         type = newType;
         boolean isText = Note.TYPE_TEXT.equals(type);
         boolean isWord = Note.TYPE_WORD.equals(type);
@@ -303,6 +418,7 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
     }
 
     private void save() {
+        dictation.cancel();
         Bundle args = requireArguments();
         Note note = new Note();
         note.docKey = args.getString(ARG_DOC_KEY, "");

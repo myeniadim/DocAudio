@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/notesRoot"
     android:layout_width="match_parent"
@@ -55,7 +56,9 @@
                 android:textAllCaps="true"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:textLocale="en"
+                tools:targetApi="29" />
 
             <TextView
                 android:id="@+id/notesTitle"
