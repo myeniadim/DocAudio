@@ -36,6 +36,7 @@ import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.fragments.AddNoteSheet;
 import com.msku.ceng.docaudio.ui.SelectionToolbar;
 import com.msku.ceng.docaudio.util.Documents;
+import com.msku.ceng.docaudio.util.Sentences;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.text.PDFTextStripper;
@@ -52,7 +53,6 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Host {
 
@@ -95,8 +95,6 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private final ActivityResultLauncher<Intent> notesLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onNotesClosed);
 
-    // A sentence boundary is end punctuation followed by whitespace, or a blank line.
-    private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?])\\s+|\\n\\s*\\n");
     // Keeps every TTS request well below TextToSpeech.getMaxSpeechInputLength().
     private static final int MAX_SENTENCE_LENGTH = 500;
 
@@ -533,7 +531,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private void splitSentences(String text) {
         List<String> sentences = new ArrayList<>();
         List<Integer> starts = new ArrayList<>();
-        Matcher matcher = SENTENCE_BREAK.matcher(text);
+        Matcher matcher = Sentences.BREAK.matcher(text);
         int segmentStart = 0;
         while (matcher.find()) {
             addSegment(text, segmentStart, matcher.start(), sentences, starts);
