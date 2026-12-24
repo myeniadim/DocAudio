@@ -16,6 +16,7 @@
     <string name="reader_next">Next sentence</string>
     <string name="reader_play">Play</string>
     <string name="reader_pause">Pause</string>
+    <string name="reading_channel">Reading aloud</string>
     <string name="selection_highlight">Highlight</string>
     <string name="selection_remove_highlight">Remove</string>
     <string name="highlight_removed">Highlight removed</string>
