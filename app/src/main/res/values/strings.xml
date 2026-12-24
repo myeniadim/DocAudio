@@ -4,7 +4,7 @@
     <string name="main_open_document">Open document (PDF / TXT)</string>
     <string name="main_sample_text">Try sample text</string>
     <string name="reader_loading">Loading document…</string>
-    <string name="reader_tts_error">Speech failed. Make sure a Turkish text-to-speech voice is installed.</string>
+    <string name="reader_tts_error">Speech failed. Make sure a %1$s text-to-speech voice is installed.</string>
     <string name="reader_load_failed">Could not read this document</string>
     <string name="reader_empty_document">No readable text found. Scanned PDFs are not supported yet.</string>
     <string name="reader_overline">NOW READING</string>
@@ -184,8 +184,14 @@
     <string name="notes_empty">No notes yet. Select text in the reader to add one.</string>
     <string name="notes_delete_title">Delete this note?</string>
     <string name="notes_delete_message">“%1$s” will be removed from this book. This can’t be undone.</string>
-    <string name="reader_language_description">Reading language</string>
-    <string name="reader_language_missing">This voice is not installed on your device.</string>
+    <string name="reader_language_description">Reading language: %1$s</string>
+    <string name="reader_language_missing">There is no %1$s voice on this phone. Tap the language button to choose or install one.</string>
+    <string name="language_main_title">Main language</string>
+    <string name="language_main_hint">You keep your notes in this language. Dictation and word translations use it, whatever language the document is in.</string>
+    <string name="language_reading_title">Reading language</string>
+    <string name="language_reading_hint">The language of this document. Voices come from your phone’s text-to-speech engine.</string>
+    <string name="language_add_title">Add language</string>
+    <string name="language_install">Install more voices</string>
     <string name="reader_sample_turkish">Yapay zeka destekli sesli kitap projesine hoş geldiniz. Bu sistem metinleri cümle düzeyinde analiz eder ve seslendirir. Herhangi bir cümleye doğrudan parmağınızla dokunarak oradan dinlemeye başlayabilirsiniz. Alt kısımdaki butonlar sayesinde cümleler arasında podcast gibi kolayca gezinebilirsiniz. Bir kelimeyi seçerek ona not ekleyebilirsiniz.</string>
     <string name="reader_sample_english">She spoke quietly, but the whole room fell silent. Nobody dared to interrupt her. The evidence was overwhelming, and the committee had no choice but to reconsider its decision. Some members were reluctant to admit their mistake. In the end, a fragile compromise emerged from the debate.</string>
 </resources>

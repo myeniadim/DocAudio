@@ -9,7 +9,7 @@ import androidx.room.RoomDatabase;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
-@Database(entities = {Note.class, Book.class}, version = 3, exportSchema = false)
+@Database(entities = {Note.class, Book.class}, version = 4, exportSchema = false)
 public abstract class AppDatabase extends RoomDatabase {
 
     // Version 2 adds the library (books table). Existing notes are kept.
@@ -29,6 +29,14 @@ public abstract class AppDatabase extends RoomDatabase {
         public void migrate(@NonNull SupportSQLiteDatabase db) {
             db.execSQL("ALTER TABLE `notes` ADD COLUMN `practiceBox` INTEGER NOT NULL DEFAULT 1");
             db.execSQL("ALTER TABLE `notes` ADD COLUMN `practiceDueAt` INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+
+    // Version 4 remembers the reading language of a book.
+    private static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE `books` ADD COLUMN `language` TEXT");
         }
     };
 
@@ -52,7 +60,7 @@ public abstract class AppDatabase extends RoomDatabase {
                 if (instance == null) {
                     instance = Room.databaseBuilder(context.getApplicationContext(),
                             AppDatabase.class, "docaudio.db")
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build();
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build();
                 }
             }
         }
