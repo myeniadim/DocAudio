@@ -21,6 +21,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.msku.ceng.docaudio.R;
+import com.msku.ceng.docaudio.activities.MindMapActivity;
 import com.msku.ceng.docaudio.activities.NotesActivity;
 import com.msku.ceng.docaudio.activities.PracticeActivity;
 import com.msku.ceng.docaudio.activities.ReaderActivity;
@@ -78,7 +79,8 @@ public class BookDetailFragment extends Fragment {
         view.findViewById(R.id.btnListen).setOnClickListener(v -> {
             if (book != null) startActivity(ReaderLauncher.forBook(requireContext(), book));
         });
-        view.findViewById(R.id.statNotes).setOnClickListener(v -> openNotes());
+        view.findViewById(R.id.statNotes).setOnClickListener(v -> openNotes(NotesActivity.class));
+        view.findViewById(R.id.btnMindMap).setOnClickListener(v -> openNotes(MindMapActivity.class));
         view.findViewById(R.id.statDue).setOnClickListener(v -> practice());
         view.findViewById(R.id.statChapters).setOnClickListener(v -> showContents());
         view.findViewById(R.id.btnAllChapters).setOnClickListener(v -> showContents());
@@ -115,7 +117,12 @@ public class BookDetailFragment extends Fragment {
             Book found = db.bookDao().find(docKey);
             List<Note> notes = db.noteDao().forDocument(docKey);
             List<Chapter> foundChapters = db.chapterDao().forDocument(docKey);
-            onScreen(() -> show(found, notes, foundChapters));
+            int ideas = db.ideaDao().countForDocument(docKey);
+            onScreen(() -> {
+                show(found, notes, foundChapters);
+                setText(R.id.mindMapCount, ideas == 0 ? getString(R.string.map_start)
+                        : getResources().getQuantityString(R.plurals.map_ideas, ideas, ideas));
+            });
             // The file has to be opened to count its pages, so that comes after the rest.
             if (found == null || pagesKnown || !Book.KIND_PDF.equals(found.kind)) return;
             int pages = Documents.pageCount(app, Uri.parse(docKey));
@@ -235,21 +242,23 @@ public class BookDetailFragment extends Fragment {
                 getResources().getQuantityString(R.plurals.book_pages, pageCount, pageCount)));
     }
 
-    private void openNotes() {
+    // The notes list and the mind map take the same extras and give the same result.
+    private void openNotes(Class<? extends Activity> screen) {
         if (book == null) return;
-        Intent intent = new Intent(requireContext(), NotesActivity.class);
+        Intent intent = new Intent(requireContext(), screen);
         intent.putExtra(NotesActivity.EXTRA_DOC_KEY, book.docKey);
         intent.putExtra(NotesActivity.EXTRA_DOC_TITLE, book.title);
         notesLauncher.launch(intent);
     }
 
-    // A note was chosen in the list: open the reader at its sentence.
+    // A note or an idea was chosen: open the reader at its sentence.
     private void onNotesClosed(ActivityResult result) {
         Intent data = result.getData();
         if (result.getResultCode() != Activity.RESULT_OK || data == null
                 || !data.hasExtra(NotesActivity.EXTRA_OFFSET)) return;
         Intent intent = ReaderLauncher.forDocument(requireContext(), docKey());
         intent.putExtra(ReaderActivity.EXTRA_JUMP_OFFSET, data.getIntExtra(NotesActivity.EXTRA_OFFSET, 0));
+        intent.putExtra(ReaderActivity.EXTRA_PLAY, data.getBooleanExtra(ReaderActivity.EXTRA_PLAY, false));
         startActivity(intent);
     }
 

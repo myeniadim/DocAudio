@@ -5,6 +5,9 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -16,13 +19,17 @@ import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.adapters.NoteListAdapter;
 import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.fragments.IdeaSheet;
+import com.msku.ceng.docaudio.ui.Messages;
 import com.msku.ceng.docaudio.ui.NoteDialogs;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Lists the notes of one document. Tapping a note returns to the reader at that sentence. */
+/**
+ * Lists the notes of one document and opens its mind map. Tapping a note returns to the reader at that sentence.
+ */
 public class NotesActivity extends AppCompatActivity implements NoteListAdapter.Listener {
 
     public static final String EXTRA_DOC_KEY = "docKey";
@@ -42,6 +49,8 @@ public class NotesActivity extends AppCompatActivity implements NoteListAdapter.
     private TextView notesOverline, notesEmpty;
     private TextView filterAll, filterText, filterWord, filterQuestion;
     private NoteListAdapter adapter;
+    private final ActivityResultLauncher<Intent> mapLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onMapClosed);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -66,6 +75,11 @@ public class NotesActivity extends AppCompatActivity implements NoteListAdapter.
         filterQuestion = findViewById(R.id.filterQuestion);
 
         findViewById(R.id.btnNotesBack).setOnClickListener(v -> finish());
+        findViewById(R.id.btnMap).setOnClickListener(v -> mapLauncher.launch(new Intent(this, MindMapActivity.class)
+                .putExtra(EXTRA_DOC_KEY, docKey)
+                .putExtra(EXTRA_DOC_TITLE, getIntent().getStringExtra(EXTRA_DOC_TITLE))));
+        getSupportFragmentManager().setFragmentResultListener(IdeaSheet.REQUEST, this,
+                (request, result) -> Messages.show(root, R.string.idea_added, null));
         filterAll.setOnClickListener(v -> setFilter(FILTER_ALL));
         filterText.setOnClickListener(v -> setFilter(Note.TYPE_TEXT));
         filterWord.setOnClickListener(v -> setFilter(Note.TYPE_WORD));
@@ -146,6 +160,20 @@ public class NotesActivity extends AppCompatActivity implements NoteListAdapter.
         resultSet = true;
         setResult(RESULT_OK, result);
         finish();
+    }
+
+    // An idea was chosen to listen from: hand it on to the screen that opened the notes.
+    private void onMapClosed(ActivityResult result) {
+        Intent data = result.getData();
+        if (result.getResultCode() != RESULT_OK || data == null) return;
+        resultSet = true;
+        setResult(RESULT_OK, data);
+        finish();
+    }
+
+    @Override
+    public void onAddToMap(Note note) {
+        IdeaSheet.forNote(note).showOnce(getSupportFragmentManager());
     }
 
     @Override

@@ -36,6 +36,8 @@ public class NoteListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         void onOpen(Note note);
 
         void onDelete(Note note);
+
+        void onAddToMap(Note note);
     }
 
     private static final int TYPE_NOTE = 0;
@@ -108,7 +110,7 @@ public class NoteListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private class NoteHolder extends RecyclerView.ViewHolder {
         private final View card, bar;
         private final ImageView icon;
-        private final TextView type, quote, title, body, goTo, delete;
+        private final TextView type, quote, title, body, goTo, delete, addToMap;
 
         NoteHolder(@NonNull View itemView) {
             super(itemView);
@@ -121,6 +123,7 @@ public class NoteListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             body = itemView.findViewById(R.id.noteBody);
             goTo = itemView.findViewById(R.id.noteGoTo);
             delete = itemView.findViewById(R.id.noteDelete);
+            addToMap = itemView.findViewById(R.id.noteAddToMap);
         }
 
         void bind(Note note) {
@@ -161,6 +164,7 @@ public class NoteListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             itemView.setOnClickListener(open);
             goTo.setOnClickListener(open);
             delete.setOnClickListener(v -> listener.onDelete(note));
+            addToMap.setOnClickListener(v -> listener.onAddToMap(note));
         }
 
         private void setOrHide(TextView view, String text) {

@@ -33,9 +33,11 @@ import com.google.android.material.snackbar.Snackbar;
 import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Chapter;
+import com.msku.ceng.docaudio.data.Idea;
 import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.fragments.AddNoteSheet;
 import com.msku.ceng.docaudio.fragments.ContentsSheet;
+import com.msku.ceng.docaudio.fragments.IdeaSheet;
 import com.msku.ceng.docaudio.fragments.LanguageSheet;
 import com.msku.ceng.docaudio.fragments.SpeedSheet;
 import com.msku.ceng.docaudio.fragments.VoiceSheet;
@@ -196,6 +198,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         findViewById(R.id.btnContents).setOnClickListener(v -> chooseChapter());
         getSupportFragmentManager().setFragmentResultListener(ContentsSheet.REQUEST, this,
                 (request, result) -> onChapterChosen(result.getInt(ContentsSheet.RESULT_INDEX)));
+        getSupportFragmentManager().setFragmentResultListener(IdeaSheet.REQUEST, this,
+                (request, result) -> showMessage(R.string.idea_added));
         btnLanguage.setOnClickListener(v -> chooseLanguage());
         getSupportFragmentManager().setFragmentResultListener(LanguageSheet.REQUEST, this,
                 (request, result) -> onLanguageChosen(result.getString(LanguageSheet.RESULT_LANGUAGE, "")));
@@ -241,7 +245,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         return documentKey;
     }
 
-    // A highlight is saved straight away; the other actions open the add-note sheet.
+    // A highlight is saved straight away; the other actions open a sheet.
     private void onSelectionAction(SelectionToolbar.Action action, int start, int end, String text) {
         if (sentenceList.isEmpty()) return;
         if (action == SelectionToolbar.Action.REMOVE_HIGHLIGHT) {
@@ -267,6 +271,15 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             note.sentence = sentence;
             note.createdAt = System.currentTimeMillis();
             saveNote(note);
+            return;
+        }
+
+        if (action == SelectionToolbar.Action.MAP) {
+            Idea idea = new Idea();
+            idea.docKey = currentDocumentKey();
+            idea.startOffset = start;
+            idea.quote = quotedSentence;
+            IdeaSheet.forIdea(idea).showOnce(getSupportFragmentManager());
             return;
         }
 
@@ -330,6 +343,11 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         Intent data = result.getData();
         if (result.getResultCode() == RESULT_OK && data != null && data.hasExtra(NotesActivity.EXTRA_OFFSET)) {
             goToSentence(sentenceIndexAt(data.getIntExtra(NotesActivity.EXTRA_OFFSET, 0)));
+            // From the mind map: listen from there.
+            if (data.getBooleanExtra(EXTRA_PLAY, false)) {
+                if (isConnected()) reading.play();
+                else playWhenConnected = true;
+            }
         }
     }
 

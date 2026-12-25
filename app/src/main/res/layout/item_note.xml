@@ -104,6 +104,18 @@
                     android:layout_weight="1" />
 
                 <TextView
+                    android:id="@+id/noteAddToMap"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:padding="4dp"
+                    android:text="@string/notes_add_to_map"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
                     android:id="@+id/noteGoTo"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

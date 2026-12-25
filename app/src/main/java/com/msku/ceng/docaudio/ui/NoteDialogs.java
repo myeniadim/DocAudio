@@ -10,9 +10,10 @@ import androidx.annotation.StringRes;
 
 import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.data.Book;
+import com.msku.ceng.docaudio.data.Idea;
 import com.msku.ceng.docaudio.data.Note;
 
-/** The delete confirmations: for a note (notes list and Notes tab) and for a book (library). */
+/** The delete confirmations: for a note (notes list and Notes tab), an idea (mind map) and a book (library). */
 public final class NoteDialogs {
 
     private NoteDialogs() { }
@@ -24,6 +25,14 @@ public final class NoteDialogs {
         if (label.length() > 40) label = label.substring(0, 40) + "…";
         show(context, R.string.notes_delete_title, context.getString(R.string.notes_delete_message, label),
                 R.string.notes_delete, onConfirm);
+    }
+
+    /** @param under how many ideas are connected to it; they are deleted as well */
+    public static void confirmDeleteIdea(Context context, Idea idea, int under, Runnable onConfirm) {
+        String message = under == 0 ? context.getString(R.string.idea_delete_message, idea.text)
+                : context.getResources().getQuantityString(R.plurals.idea_delete_message_with_ideas,
+                        under, under, idea.text);
+        show(context, R.string.idea_delete_title, message, R.string.notes_delete, onConfirm);
     }
 
     /** @param noteCount how many notes the book has, not counting highlights */

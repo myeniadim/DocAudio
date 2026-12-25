@@ -27,6 +27,7 @@
     <string name="selection_note">Note</string>
     <string name="selection_word">Word</string>
     <string name="selection_question">Question</string>
+    <string name="selection_map">Map</string>
     <string name="sheet_new_note">New note</string>
     <string name="sheet_new_word">New word</string>
     <string name="sheet_new_question">New question</string>
@@ -102,7 +103,7 @@
     <string name="library_book_options">Options for %1$s</string>
     <string name="library_remove">Remove book</string>
     <string name="library_remove_title">Remove this book?</string>
-    <string name="library_remove_message">“%1$s” will leave your library, and its notes (%2$d) and highlights will be deleted. The file itself stays on your phone. This can’t be undone.</string>
+    <string name="library_remove_message">“%1$s” will leave your library, and its notes (%2$d), highlights and mind map will be deleted. The file itself stays on your phone. This can’t be undone.</string>
     <string name="library_remove_confirm">Remove</string>
     <string name="library_removed">Book removed</string>
     <string name="library_untitled">Untitled</string>
@@ -238,4 +239,33 @@
     <string name="language_install">Install more voices</string>
     <string name="reader_sample_turkish">Yapay zeka destekli sesli kitap projesine hoş geldiniz. Bu sistem metinleri cümle düzeyinde analiz eder ve seslendirir. Herhangi bir cümleye doğrudan parmağınızla dokunarak oradan dinlemeye başlayabilirsiniz. Alt kısımdaki butonlar sayesinde cümleler arasında podcast gibi kolayca gezinebilirsiniz. Bir kelimeyi seçerek ona not ekleyebilirsiniz.</string>
     <string name="reader_sample_english">She spoke quietly, but the whole room fell silent. Nobody dared to interrupt her. The evidence was overwhelming, and the committee had no choice but to reconsider its decision. Some members were reluctant to admit their mistake. In the end, a fragile compromise emerged from the debate.</string>
+    <string name="map_title">Mind map</string>
+    <string name="map_start">Start your map</string>
+    <plurals name="map_ideas">
+        <item quantity="one">%1$d idea</item>
+        <item quantity="other">%1$d ideas</item>
+    </plurals>
+    <string name="map_open">Open the mind map</string>
+    <string name="map_empty">Your map is empty. Add the first idea here, or select a sentence while reading and tap Map.</string>
+    <string name="map_add_idea">+ Add idea</string>
+    <string name="notes_add_to_map">Add to map</string>
+    <string name="idea_overline">Idea</string>
+    <string name="idea_new">New idea</string>
+    <string name="idea_edit">Edit idea</string>
+    <string name="idea_hint">Write the idea in a few words</string>
+    <string name="idea_length">%1$d / %2$d</string>
+    <string name="idea_connect">Connect to</string>
+    <string name="idea_whole_book">The whole book</string>
+    <string name="idea_add">Add to map</string>
+    <string name="idea_save">Save</string>
+    <string name="idea_added">Added to the mind map</string>
+    <string name="idea_listen">Listen from here</string>
+    <string name="idea_add_under">Add an idea under it</string>
+    <string name="idea_delete">Delete idea</string>
+    <string name="idea_delete_title">Delete this idea?</string>
+    <string name="idea_delete_message">“%1$s” will be removed from the map. This can’t be undone.</string>
+    <plurals name="idea_delete_message_with_ideas">
+        <item quantity="one">“%2$s” and the %1$d idea under it will be removed from the map. This can’t be undone.</item>
+        <item quantity="other">“%2$s” and the %1$d ideas under it will be removed from the map. This can’t be undone.</item>
+    </plurals>
 </resources>

@@ -19,12 +19,12 @@ import com.msku.ceng.docaudio.R;
 
 /**
  * Replaces the system text selection menu with a toolbar styled like the Figma design.
- * It appears above the selected text and offers Highlight, Note, Word and Question. When the
+ * It appears above the selected text and offers Highlight, Note, Word, Question and Map. When the
  * selection touches an existing highlight, Highlight becomes Remove.
  */
 public class SelectionToolbar extends ActionMode.Callback2 {
 
-    public enum Action { HIGHLIGHT, REMOVE_HIGHLIGHT, NOTE, WORD, QUESTION }
+    public enum Action { HIGHLIGHT, REMOVE_HIGHLIGHT, NOTE, WORD, QUESTION, MAP }
 
     public interface Listener {
         /** A selection started; the caller usually pauses reading. */
@@ -70,6 +70,7 @@ public class SelectionToolbar extends ActionMode.Callback2 {
         content.findViewById(R.id.actionNote).setOnClickListener(v -> choose(Action.NOTE));
         actionWord.setOnClickListener(v -> choose(Action.WORD));
         content.findViewById(R.id.actionQuestion).setOnClickListener(v -> choose(Action.QUESTION));
+        content.findViewById(R.id.actionMap).setOnClickListener(v -> choose(Action.MAP));
     }
 
     public void dismiss() {
