@@ -9,6 +9,7 @@ import androidx.room.PrimaryKey;
 public class Book {
 
     public static final String KIND_PDF = "PDF";
+    public static final String KIND_EPUB = "EPUB";
     public static final String KIND_TXT = "TXT";
     public static final String KIND_SAMPLE = "SAMPLE";
 

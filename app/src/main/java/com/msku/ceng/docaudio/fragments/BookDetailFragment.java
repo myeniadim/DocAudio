@@ -26,14 +26,17 @@ import com.msku.ceng.docaudio.activities.PracticeActivity;
 import com.msku.ceng.docaudio.activities.ReaderActivity;
 import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Book;
+import com.msku.ceng.docaudio.data.Chapter;
 import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.playback.ReadingService;
 import com.msku.ceng.docaudio.ui.BookCovers;
+import com.msku.ceng.docaudio.ui.ChapterRow;
 import com.msku.ceng.docaudio.ui.Messages;
 import com.msku.ceng.docaudio.ui.NoteDialogs;
 import com.msku.ceng.docaudio.util.Documents;
 import com.msku.ceng.docaudio.util.Leitner;
 import com.msku.ceng.docaudio.util.ReaderLauncher;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -43,10 +46,14 @@ public class BookDetailFragment extends Fragment {
 
     private static final String ARG_DOC_KEY = "docKey";
 
+    /** How many chapters are listed here; the sheet shows all of them. */
+    private static final int CHAPTERS_SHOWN = 4;
+
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     /** Null until it is read from the database. */
     private Book book;
     private int noteCount, dueCount;
+    private List<Chapter> chapters = Collections.emptyList();
     /** 0 while unknown, and for documents without pages. */
     private int pageCount;
 
@@ -73,6 +80,10 @@ public class BookDetailFragment extends Fragment {
         });
         view.findViewById(R.id.statNotes).setOnClickListener(v -> openNotes());
         view.findViewById(R.id.statDue).setOnClickListener(v -> practice());
+        view.findViewById(R.id.statChapters).setOnClickListener(v -> showContents());
+        view.findViewById(R.id.btnAllChapters).setOnClickListener(v -> showContents());
+        getChildFragmentManager().setFragmentResultListener(ContentsSheet.REQUEST, getViewLifecycleOwner(),
+                (request, result) -> openChapter(result.getInt(ContentsSheet.RESULT_INDEX)));
         // Nothing is shown until the book is read.
         view.findViewById(R.id.detailContent).setVisibility(View.INVISIBLE);
         view.findViewById(R.id.btnDetailMore).setVisibility(View.INVISIBLE);
@@ -103,7 +114,8 @@ public class BookDetailFragment extends Fragment {
             AppDatabase db = AppDatabase.get(app);
             Book found = db.bookDao().find(docKey);
             List<Note> notes = db.noteDao().forDocument(docKey);
-            onScreen(() -> show(found, notes));
+            List<Chapter> foundChapters = db.chapterDao().forDocument(docKey);
+            onScreen(() -> show(found, notes, foundChapters));
             // The file has to be opened to count its pages, so that comes after the rest.
             if (found == null || pagesKnown || !Book.KIND_PDF.equals(found.kind)) return;
             int pages = Documents.pageCount(app, Uri.parse(docKey));
@@ -123,12 +135,13 @@ public class BookDetailFragment extends Fragment {
         });
     }
 
-    private void show(@Nullable Book found, List<Note> notes) {
+    private void show(@Nullable Book found, List<Note> notes, List<Chapter> foundChapters) {
         if (found == null) {
             close();
             return;
         }
         book = found;
+        chapters = foundChapters;
         countNotes(notes);
 
         View cover = requireView().findViewById(R.id.detailCover);
@@ -140,20 +153,68 @@ public class BookDetailFragment extends Fragment {
         setText(R.id.detailInitial, BookCovers.initial(book));
         showKind();
         setText(R.id.detailTitle, book.title);
-        setText(R.id.detailMeta, book.hasProgress()
-                ? getString(R.string.library_continue_meta, book.sentenceIndex + 1, book.sentenceCount, book.percent())
-                : getString(R.string.book_not_started));
+        setText(R.id.detailMeta, metaText());
         ((ProgressBar) requireView().findViewById(R.id.detailProgress))
                 .setProgress(book.hasProgress() ? book.percent() : 0);
         setText(R.id.btnListenLabel, getString(book.hasProgress() ? R.string.library_continue : R.string.book_start));
         setText(R.id.statNotesValue, String.valueOf(noteCount));
         setText(R.id.statDueValue, String.valueOf(dueCount));
+        showChapters();
 
         View more = requireView().findViewById(R.id.btnDetailMore);
         more.setContentDescription(getString(R.string.library_book_options, book.title));
         // The built-in samples are always in the library, so they cannot be removed.
         more.setVisibility(book.isSample() ? View.INVISIBLE : View.VISIBLE);
         requireView().findViewById(R.id.detailContent).setVisibility(View.VISIBLE);
+    }
+
+    private String metaText() {
+        if (!book.hasProgress()) return getString(R.string.book_not_started);
+        int chapter = currentChapter();
+        return chapter >= 0
+                ? getString(R.string.book_chapter_meta, chapter + 1, chapters.size(), book.percent())
+                : getString(R.string.library_continue_meta, book.sentenceIndex + 1, book.sentenceCount, book.percent());
+    }
+
+    // The chapter the reader stopped in, or -1.
+    private int currentChapter() {
+        return book.hasProgress() ? Chapter.indexAt(chapters, book.sentenceIndex) : -1;
+    }
+
+    private void showChapters() {
+        int visibility = chapters.isEmpty() ? View.GONE : View.VISIBLE;
+        requireView().findViewById(R.id.statChaptersBox).setVisibility(visibility);
+        requireView().findViewById(R.id.chaptersSection).setVisibility(visibility);
+        setText(R.id.statChaptersValue, String.valueOf(chapters.size()));
+        setText(R.id.btnAllChapters, getString(R.string.book_all_chapters, chapters.size()));
+        requireView().findViewById(R.id.btnAllChapters)
+                .setVisibility(chapters.size() > CHAPTERS_SHOWN ? View.VISIBLE : View.GONE);
+
+        ViewGroup list = requireView().findViewById(R.id.chapterList);
+        list.removeAllViews();
+        int current = currentChapter();
+        // Two chapters before the current one, unless the book starts or ends there.
+        int first = Math.max(0, Math.min(current - 2, chapters.size() - CHAPTERS_SHOWN));
+        for (int i = first; i < Math.min(chapters.size(), first + CHAPTERS_SHOWN); i++) {
+            final int index = i;
+            View row = getLayoutInflater().inflate(R.layout.item_chapter, list, false);
+            ChapterRow.bind(row, i, chapters.get(i).title, i == current);
+            row.setBackgroundResource(i == current ? R.drawable.bg_chapter_current : R.drawable.bg_choice);
+            row.findViewById(R.id.chapterPage).setVisibility(View.GONE);
+            row.findViewById(R.id.chapterChevron).setVisibility(View.VISIBLE);
+            row.setOnClickListener(v -> openChapter(index));
+            list.addView(row);
+        }
+    }
+
+    private void showContents() {
+        if (chapters.isEmpty() || getChildFragmentManager().isStateSaved()
+                || getChildFragmentManager().findFragmentByTag("contents") != null) return;
+        ContentsSheet.newInstance(chapters, currentChapter()).show(getChildFragmentManager(), "contents");
+    }
+
+    private void openChapter(int index) {
+        if (index < chapters.size()) startActivity(ReaderLauncher.forChapter(requireContext(), chapters.get(index)));
     }
 
     private void countNotes(List<Note> notes) {

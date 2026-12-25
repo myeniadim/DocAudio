@@ -32,27 +32,25 @@ import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.data.AppDatabase;
+import com.msku.ceng.docaudio.data.Chapter;
 import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.fragments.AddNoteSheet;
+import com.msku.ceng.docaudio.fragments.ContentsSheet;
 import com.msku.ceng.docaudio.fragments.LanguageSheet;
 import com.msku.ceng.docaudio.fragments.SpeedSheet;
 import com.msku.ceng.docaudio.fragments.VoiceSheet;
 import com.msku.ceng.docaudio.playback.ReadingService;
 import com.msku.ceng.docaudio.ui.SelectionToolbar;
+import com.msku.ceng.docaudio.util.DocumentText;
 import com.msku.ceng.docaudio.util.Documents;
+import com.msku.ceng.docaudio.util.Epub;
 import com.msku.ceng.docaudio.util.Languages;
 import com.msku.ceng.docaudio.util.ReadingSpeed;
 import com.msku.ceng.docaudio.util.ReadingVoice;
 import com.msku.ceng.docaudio.util.Sentences;
-import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
-import com.tom_roush.pdfbox.pdmodel.PDDocument;
-import com.tom_roush.pdfbox.text.PDFTextStripper;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -63,7 +61,7 @@ import java.util.regex.Matcher;
 
 public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Host, ReadingService.Listener {
 
-    private TextView txtBookText, txtStatusInfo, txtDocTitle;
+    private TextView txtBookText, txtStatusInfo, txtDocTitle, txtOverline;
     private MaterialButton btnPlayPause;
     private Button btnPrev, btnNext, btnBack;
     private LinearProgressIndicator readingProgress;
@@ -96,6 +94,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     public static final String EXTRA_JUMP_OFFSET = "jumpOffset";
     /** Sentence index to continue from once the text is shown (from the library). */
     public static final String EXTRA_RESUME_SENTENCE = "resumeSentence";
+    /** Whether to start reading at once (from a chapter). */
+    public static final String EXTRA_PLAY = "play";
     private int pendingOffset = -1;
     private int pendingSentence = -1;
     private boolean openedFromNote = false;
@@ -121,6 +121,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private int[] sentenceStarts = new int[0];
     private int[] sentenceEnds = new int[0];
     private int currentSentenceIndex = 0;
+    // Empty when the document has no contents.
+    private List<Chapter> chapters = Collections.emptyList();
 
     private ScrollView scrollView;
     private BackgroundColorSpan highlightSpan;
@@ -149,6 +151,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         btnNext = findViewById(R.id.btnNext);
         btnBack = findViewById(R.id.btnBack);
         txtDocTitle = findViewById(R.id.txtDocTitle);
+        txtOverline = findViewById(R.id.txtOverline);
         readingProgress = findViewById(R.id.readingProgress);
 
         btnLanguage = findViewById(R.id.btnLanguage);
@@ -186,6 +189,13 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         pendingOffset = getIntent().getIntExtra(EXTRA_JUMP_OFFSET, -1);
         openedFromNote = pendingOffset >= 0;
         pendingSentence = getIntent().getIntExtra(EXTRA_RESUME_SENTENCE, -1);
+        if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_PLAY, false)) {
+            playWhenConnected = true;
+            showPlaying(true);
+        }
+        findViewById(R.id.btnContents).setOnClickListener(v -> chooseChapter());
+        getSupportFragmentManager().setFragmentResultListener(ContentsSheet.REQUEST, this,
+                (request, result) -> onChapterChosen(result.getInt(ContentsSheet.RESULT_INDEX)));
         btnLanguage.setOnClickListener(v -> chooseLanguage());
         getSupportFragmentManager().setFragmentResultListener(LanguageSheet.REQUEST, this,
                 (request, result) -> onLanguageChosen(result.getString(LanguageSheet.RESULT_LANGUAGE, "")));
@@ -209,7 +219,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             isEnglishSample = "en".equals(getIntent().getStringExtra(EXTRA_SAMPLE_LANGUAGE));
             documentKey = isEnglishSample ? "sample-en" : "sample-tr";
             txtDocTitle.setText(isEnglishSample ? R.string.library_sample_english : R.string.library_sample_turkish);
-            setText(getString(isEnglishSample ? R.string.reader_sample_english : R.string.reader_sample_turkish));
+            setText(getString(isEnglishSample ? R.string.reader_sample_english : R.string.reader_sample_turkish),
+                    Collections.emptyList());
         }
 
         bindService(new Intent(this, ReadingService.class), readingConnection, BIND_AUTO_CREATE);
@@ -399,6 +410,20 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         dbExecutor.execute(() -> AppDatabase.get(this).bookDao().setLanguage(documentKey, tag));
     }
 
+    // Reading goes on until a chapter is chosen.
+    private void chooseChapter() {
+        if (chapters.isEmpty() || getSupportFragmentManager().findFragmentByTag("contents") != null) return;
+        ContentsSheet.newInstance(chapters, Chapter.indexAt(chapters, currentSentenceIndex))
+                .show(getSupportFragmentManager(), "contents");
+    }
+
+    // Like a tap on a sentence: reads from there.
+    private void onChapterChosen(int index) {
+        if (index >= chapters.size()) return;
+        goToSentence(chapters.get(index).sentenceIndex);
+        if (isConnected()) reading.play();
+    }
+
     private void showSpeed() {
         String speed = ReadingSpeed.label(ReadingSpeed.get(this));
         btnSpeed.setText(speed);
@@ -428,6 +453,9 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         txtStatusInfo.setText(getString(R.string.reader_status_sentence, sentenceNumber, sentenceList.size()));
         readingProgress.setMax(Math.max(sentenceList.size(), 1));
         readingProgress.setProgress(sentenceNumber, true);
+        int chapter = Chapter.indexAt(chapters, sentenceNumber - 1);
+        txtOverline.setText(chapter < 0 ? getString(R.string.reader_overline)
+                : getString(R.string.reader_overline_chapter, chapter + 1));
     }
 
     // Hands the text to the reading service, or picks up a reading of the same document that is going on.
@@ -516,23 +544,32 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private void loadDocument(Uri uri) {
         txtStatusInfo.setText(R.string.reader_loading);
         loader.execute(() -> {
-            String text;
+            DocumentText document;
             try {
-                text = extractText(uri);
+                document = Documents.read(this, uri);
+            } catch (Epub.ProtectedException e) {
+                runOnUiThread(() -> showLoadError(R.string.reader_protected));
+                return;
             } catch (IOException | RuntimeException e) {
                 runOnUiThread(() -> showLoadError(R.string.reader_load_failed));
                 return;
             }
-            String normalized = normalizeText(text);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
-                if (normalized.isEmpty()) {
+                if (document.text.isEmpty()) {
                     showLoadError(R.string.reader_empty_document);
                 } else {
-                    setText(normalized);
+                    setText(document.text, document.chapters);
+                    saveChapters();
                 }
             });
         });
+    }
+
+    // For the book's own screen, which does not open the document itself.
+    private void saveChapters() {
+        final List<Chapter> found = chapters;
+        dbExecutor.execute(() -> AppDatabase.get(this).chapterDao().replace(documentKey, found));
     }
 
     private void showLoadError(int messageRes) {
@@ -542,48 +579,18 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         Toast.makeText(this, messageRes, Toast.LENGTH_LONG).show();
     }
 
-    private String extractText(Uri uri) throws IOException {
-        String mimeType = getContentResolver().getType(uri);
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new IOException("Cannot open " + uri);
-            if ("application/pdf".equals(mimeType)) {
-                PDFBoxResourceLoader.init(getApplicationContext());
-                try (PDDocument document = PDDocument.load(in)) {
-                    return new PDFTextStripper().getText(document);
-                }
-            }
-            StringBuilder sb = new StringBuilder();
-            BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-            char[] buffer = new char[8192];
-            int read;
-            while ((read = reader.read(buffer)) != -1) {
-                sb.append(buffer, 0, read);
-            }
-            return sb.toString();
-        }
-    }
-
-    // Joins hard-wrapped lines into paragraphs and keeps blank lines as paragraph breaks.
-    private static String normalizeText(String raw) {
-        return raw.replace("\r", "")
-                .replaceAll("[ \t\u00A0]+", " ")
-                .replaceAll(" ?\n ?", "\n")
-                .replaceAll("(?<!\n)\n(?!\n)", " ")
-                .replaceAll("\n{3,}", "\n\n")
-                .trim();
-    }
-
     // Splits the text into sentences, remembering where each one sits in the text.
     private void splitSentences(String text) {
         List<String> sentences = new ArrayList<>();
         List<Integer> starts = new ArrayList<>();
-        Matcher matcher = Sentences.BREAK.matcher(text);
-        int segmentStart = 0;
-        while (matcher.find()) {
-            addSegment(text, segmentStart, matcher.start(), sentences, starts);
-            segmentStart = matcher.end();
+        // A chapter always starts a new sentence, also when the text before it has no full stop.
+        int partStart = 0;
+        for (Chapter chapter : chapters) {
+            splitPart(text, partStart, chapter.startOffset, sentences, starts);
+            chapter.sentenceIndex = sentences.size();
+            partStart = chapter.startOffset;
         }
-        addSegment(text, segmentStart, text.length(), sentences, starts);
+        splitPart(text, partStart, text.length(), sentences, starts);
 
         sentenceList = sentences;
         sentenceStarts = new int[sentences.size()];
@@ -592,6 +599,16 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             sentenceStarts[i] = starts.get(i);
             sentenceEnds[i] = starts.get(i) + sentences.get(i).length();
         }
+    }
+
+    private static void splitPart(String text, int start, int end, List<String> sentences, List<Integer> starts) {
+        while (end > start && Character.isWhitespace(text.charAt(end - 1))) end--;
+        Matcher matcher = Sentences.BREAK.matcher(text).region(start, end);
+        while (matcher.find()) {
+            addSegment(text, start, matcher.start(), sentences, starts);
+            start = matcher.end();
+        }
+        addSegment(text, start, end, sentences, starts);
     }
 
     private static void addSegment(String text, int start, int end, List<String> sentences, List<Integer> starts) {
@@ -611,8 +628,11 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     }
 
     // Shows the text. A tap starts reading at that sentence; a long press selects text (see setupTapToRead).
-    private void setText(String text) {
+    private void setText(String text, List<Chapter> chapters) {
         fullPageText = text;
+        this.chapters = chapters;
+        for (Chapter chapter : chapters) chapter.docKey = documentKey;
+        findViewById(R.id.btnContents).setVisibility(chapters.isEmpty() ? View.GONE : View.VISIBLE);
         currentSentenceIndex = 0;
         splitSentences(text);
 

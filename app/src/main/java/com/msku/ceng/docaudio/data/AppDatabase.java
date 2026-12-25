@@ -9,7 +9,7 @@ import androidx.room.RoomDatabase;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
-@Database(entities = {Note.class, Book.class}, version = 4, exportSchema = false)
+@Database(entities = {Note.class, Book.class, Chapter.class}, version = 5, exportSchema = false)
 public abstract class AppDatabase extends RoomDatabase {
 
     // Version 2 adds the library (books table). Existing notes are kept.
@@ -40,16 +40,30 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    // Version 5 adds the chapters of the books. They are filled in when a book is opened.
+    private static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `chapters` ("
+                    + "`docKey` TEXT NOT NULL, `position` INTEGER NOT NULL, `title` TEXT, "
+                    + "`startOffset` INTEGER NOT NULL, `sentenceIndex` INTEGER NOT NULL, "
+                    + "`page` INTEGER NOT NULL, PRIMARY KEY(`docKey`, `position`))");
+        }
+    };
+
     private static volatile AppDatabase instance;
 
     public abstract NoteDao noteDao();
 
     public abstract BookDao bookDao();
 
-    /** Removes a book together with its notes and highlights. */
+    public abstract ChapterDao chapterDao();
+
+    /** Removes a book together with its notes, highlights and chapters. */
     public void deleteBook(String docKey) {
         runInTransaction(() -> {
             noteDao().deleteForDocument(docKey);
+            chapterDao().deleteForDocument(docKey);
             bookDao().delete(docKey);
         });
     }
@@ -60,7 +74,7 @@ public abstract class AppDatabase extends RoomDatabase {
                 if (instance == null) {
                     instance = Room.databaseBuilder(context.getApplicationContext(),
                             AppDatabase.class, "docaudio.db")
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build();
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build();
                 }
             }
         }
