@@ -59,6 +59,8 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
         filterQuestion.setOnClickListener(v -> setFilter(Note.TYPE_QUESTION));
         view.findViewById(R.id.btnNotesSearch).setOnClickListener(v ->
                 Messages.show(view, R.string.search_soon, requireActivity().findViewById(R.id.bottomNav)));
+        getChildFragmentManager().setFragmentResultListener(IdeaSheet.REQUEST, getViewLifecycleOwner(), (request, result) ->
+                Messages.show(view, R.string.idea_added, requireActivity().findViewById(R.id.bottomNav)));
 
         RecyclerView list = view.findViewById(R.id.notesList);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -156,6 +158,11 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
         Intent intent = ReaderLauncher.forDocument(requireContext(), note.docKey);
         intent.putExtra(ReaderActivity.EXTRA_JUMP_OFFSET, note.startOffset);
         startActivity(intent);
+    }
+
+    @Override
+    public void onAddToMap(Note note) {
+        IdeaSheet.forNote(note).showOnce(getChildFragmentManager());
     }
 
     @Override

@@ -9,7 +9,7 @@ import androidx.room.RoomDatabase;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
-@Database(entities = {Note.class, Book.class, Chapter.class}, version = 5, exportSchema = false)
+@Database(entities = {Note.class, Book.class, Chapter.class, Idea.class}, version = 6, exportSchema = false)
 public abstract class AppDatabase extends RoomDatabase {
 
     // Version 2 adds the library (books table). Existing notes are kept.
@@ -51,6 +51,18 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    // Version 6 adds the ideas of the mind maps.
+    private static final Migration MIGRATION_5_6 = new Migration(5, 6) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `ideas` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `docKey` TEXT NOT NULL, "
+                    + "`parentId` INTEGER NOT NULL, `text` TEXT NOT NULL, "
+                    + "`startOffset` INTEGER NOT NULL, `quote` TEXT)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_ideas_docKey` ON `ideas` (`docKey`)");
+        }
+    };
+
     private static volatile AppDatabase instance;
 
     public abstract NoteDao noteDao();
@@ -59,11 +71,14 @@ public abstract class AppDatabase extends RoomDatabase {
 
     public abstract ChapterDao chapterDao();
 
-    /** Removes a book together with its notes, highlights and chapters. */
+    public abstract IdeaDao ideaDao();
+
+    /** Removes a book together with its notes, highlights, chapters and mind map. */
     public void deleteBook(String docKey) {
         runInTransaction(() -> {
             noteDao().deleteForDocument(docKey);
             chapterDao().deleteForDocument(docKey);
+            ideaDao().deleteForDocument(docKey);
             bookDao().delete(docKey);
         });
     }
@@ -74,7 +89,8 @@ public abstract class AppDatabase extends RoomDatabase {
                 if (instance == null) {
                     instance = Room.databaseBuilder(context.getApplicationContext(),
                             AppDatabase.class, "docaudio.db")
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build();
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+                                    MIGRATION_5_6).build();
                 }
             }
         }
