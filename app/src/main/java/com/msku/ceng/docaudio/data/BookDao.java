@@ -20,6 +20,10 @@ public interface BookDao {
     @Query("UPDATE books SET sentenceIndex = :index, sentenceCount = :count, lastOpenedAt = :time WHERE docKey = :docKey")
     void saveProgress(String docKey, int index, int count, long time);
 
+    /** The book, or null when it is not in the library (any more). */
+    @Query("SELECT * FROM books WHERE docKey = :docKey")
+    Book find(String docKey);
+
     @Query("SELECT language FROM books WHERE docKey = :docKey")
     String language(String docKey);
 
