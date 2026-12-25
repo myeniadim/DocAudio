@@ -37,7 +37,8 @@ import java.util.concurrent.Executors;
 /** The Library tab: continue listening, an "Add document" tile and the user's books. */
 public class LibraryFragment extends Fragment {
 
-    private static final String[] SUPPORTED_MIME_TYPES = {"application/pdf", "text/plain"};
+    private static final String[] SUPPORTED_MIME_TYPES = {
+            Documents.MIME_PDF, Documents.MIME_EPUB, Documents.MIME_TXT};
 
     private static final int TYPE_CONTINUE = 0;
     private static final int TYPE_SECTION = 1;

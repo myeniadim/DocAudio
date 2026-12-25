@@ -7,10 +7,21 @@ import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import com.msku.ceng.docaudio.data.Book;
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
+import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 
 /** Small helpers for documents picked by the user. */
 public final class Documents {
+
+    public static final String MIME_PDF = "application/pdf";
+    public static final String MIME_EPUB = "application/epub+zip";
+    public static final String MIME_TXT = "text/plain";
 
     private Documents() { }
 
@@ -31,10 +42,34 @@ public final class Documents {
         return fallback;
     }
 
-    /** PDF or TXT, from the MIME type the provider reports. */
+    /** PDF, EPUB or TXT, from the MIME type the provider reports. */
     public static String kindOf(Context context, Uri uri) {
         String mimeType = context.getContentResolver().getType(uri);
-        return "application/pdf".equals(mimeType) ? Book.KIND_PDF : Book.KIND_TXT;
+        if (MIME_PDF.equals(mimeType)) return Book.KIND_PDF;
+        return MIME_EPUB.equals(mimeType) ? Book.KIND_EPUB : Book.KIND_TXT;
+    }
+
+    /** Reads the text of the document and its chapters. Slow, so not for the main thread. */
+    public static DocumentText read(Context context, Uri uri) throws IOException {
+        String kind = kindOf(context, uri);
+        try (InputStream in = context.getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("Cannot open " + uri);
+            if (Book.KIND_EPUB.equals(kind)) return Epub.read(in);
+            if (Book.KIND_PDF.equals(kind)) {
+                PDFBoxResourceLoader.init(context.getApplicationContext());
+                try (PDDocument document = PDDocument.load(in)) {
+                    return PdfText.read(document);
+                }
+            }
+            StringBuilder text = new StringBuilder();
+            BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            char[] buffer = new char[8192];
+            int read;
+            while ((read = reader.read(buffer)) != -1) {
+                text.append(buffer, 0, read);
+            }
+            return DocumentText.of(text.toString(), Collections.emptyList());
+        }
     }
 
     /** How many pages the PDF has, or 0 when it cannot be opened. */

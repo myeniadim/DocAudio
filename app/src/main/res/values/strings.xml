@@ -1,13 +1,17 @@
 <resources>
     <string name="app_name">DocAudio</string>
     <string name="main_tagline">Listen to your documents</string>
-    <string name="main_open_document">Open document (PDF / TXT)</string>
+    <string name="main_open_document">Open document (PDF / EPUB / TXT)</string>
     <string name="main_sample_text">Try sample text</string>
     <string name="reader_loading">Loading document…</string>
     <string name="reader_tts_error">Speech failed. Make sure a %1$s text-to-speech voice is installed.</string>
     <string name="reader_load_failed">Could not read this document</string>
     <string name="reader_empty_document">No readable text found. Scanned PDFs are not supported yet.</string>
+    <string name="reader_protected">This book is locked (DRM) and can’t be read.</string>
     <string name="reader_overline">NOW READING</string>
+    <string name="reader_overline_chapter">CHAPTER %1$d</string>
+    <string name="contents_title">Contents</string>
+    <string name="contents_page">p. %1$d</string>
     <string name="reader_sample_title">Sample text</string>
     <string name="reader_status_sentence">Sentence %1$d of %2$d</string>
     <string name="reader_finished">Finished</string>
@@ -87,7 +91,7 @@
     <string name="search">Search</string>
     <string name="search_soon">Search is coming soon.</string>
     <string name="library_add_document">Add document</string>
-    <string name="library_add_title">PDF or TXT</string>
+    <string name="library_add_title">PDF, EPUB or TXT</string>
     <string name="library_add_subtitle">Read it aloud</string>
     <string name="library_continue">Continue listening</string>
     <string name="library_continue_meta">Sentence %1$d of %2$d · %3$d%%</string>
@@ -112,6 +116,9 @@
         <item quantity="other">%1$d pages</item>
     </plurals>
     <string name="book_due">Due</string>
+    <string name="book_chapters">Chapters</string>
+    <string name="book_all_chapters">See all %1$d</string>
+    <string name="book_chapter_meta">Chapter %1$d of %2$d · %3$d%%</string>
     <string name="book_nothing_due">No cards from this book are due right now.</string>
     <string name="notes_tab_empty">No notes yet. Open a book, select some text and add a note.</string>
     <plurals name="practice_cards">
