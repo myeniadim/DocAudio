@@ -1,11 +1,13 @@
 package com.msku.ceng.docaudio.data;
 
 import androidx.annotation.NonNull;
-import androidx.room.Entity;
-import androidx.room.PrimaryKey;
+
+import com.google.firebase.firestore.Exclude;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** A document the user has added (or one of the built-in samples), shown in the library. */
-@Entity(tableName = "books")
 public class Book {
 
     public static final String KIND_PDF = "PDF";
@@ -13,8 +15,11 @@ public class Book {
     public static final String KIND_TXT = "TXT";
     public static final String KIND_SAMPLE = "SAMPLE";
 
-    /** The document's URI, or "sample-tr" / "sample-en". It is also the docKey of its notes. */
-    @PrimaryKey
+    /** The docKeys of the built-in samples. */
+    public static final String SAMPLE_TURKISH = "sample-tr";
+    public static final String SAMPLE_ENGLISH = "sample-en";
+
+    /** The SHA-256 of the file (see {@link BookFiles}), or the key of a sample. */
     @NonNull
     public String docKey = "";
 
@@ -30,11 +35,23 @@ public class Book {
     /** Language tag of the text, or null while the user has not chosen one. */
     public String language;
 
+    /** The id of the file in the user's Google Drive, or null when it is not there. */
+    public String driveId;
+
+    /** The contents, in reading order. Filled in when the book is opened. */
+    @NonNull
+    public List<Chapter> chapters = new ArrayList<>();
+
     public long lastOpenedAt;
     public long addedAt;
 
+    @Exclude
     public boolean isSample() {
-        return KIND_SAMPLE.equals(kind);
+        return isSample(docKey);
+    }
+
+    public static boolean isSample(String docKey) {
+        return SAMPLE_TURKISH.equals(docKey) || SAMPLE_ENGLISH.equals(docKey);
     }
 
     /** Reading progress from 0 to 100. */

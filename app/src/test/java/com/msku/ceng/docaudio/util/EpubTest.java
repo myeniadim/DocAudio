@@ -85,7 +85,6 @@ public class EpubTest {
         assertEquals("One", textAt(book, 0, 3));
         assertEquals("Chapter two", book.chapters.get(1).title);
         assertEquals("Two", textAt(book, 1, 3));
-        assertEquals(1, book.chapters.get(1).position);
     }
 
     @Test

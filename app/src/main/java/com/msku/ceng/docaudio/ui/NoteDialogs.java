@@ -13,7 +13,7 @@ import com.msku.ceng.docaudio.data.Book;
 import com.msku.ceng.docaudio.data.Idea;
 import com.msku.ceng.docaudio.data.Note;
 
-/** The delete confirmations: for a note (notes list and Notes tab), an idea (mind map) and a book (library). */
+/** Confirmations before something is lost: a note, an idea, a book, or changes that are not saved yet. */
 public final class NoteDialogs {
 
     private NoteDialogs() { }
@@ -41,6 +41,11 @@ public final class NoteDialogs {
         show(context, R.string.library_remove_title,
                 context.getString(R.string.library_remove_message, title, noteCount),
                 R.string.library_remove_confirm, onConfirm);
+    }
+
+    /** @param message what would be lost by signing out now */
+    public static void confirmSignOut(Context context, @StringRes int message, Runnable onConfirm) {
+        show(context, R.string.sign_out_title, context.getString(message), R.string.sign_out, onConfirm);
     }
 
     private static void show(Context context, @StringRes int title, String message, @StringRes int confirmLabel,

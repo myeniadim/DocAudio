@@ -1,9 +1,9 @@
 package com.msku.ceng.docaudio.fragments;
 
 import android.content.Context;
-import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -20,13 +20,17 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 import com.msku.ceng.docaudio.R;
-import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Book;
-import com.msku.ceng.docaudio.data.DocCount;
+import com.msku.ceng.docaudio.data.BookFiles;
+import com.msku.ceng.docaudio.data.BookSync;
+import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.ui.BookCovers;
+import com.msku.ceng.docaudio.ui.DrivePermission;
 import com.msku.ceng.docaudio.ui.Messages;
 import com.msku.ceng.docaudio.util.Documents;
 import com.msku.ceng.docaudio.util.ReaderLauncher;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,9 +40,6 @@ import java.util.concurrent.Executors;
 
 /** The Library tab: continue listening, an "Add document" tile and the user's books. */
 public class LibraryFragment extends Fragment {
-
-    private static final String[] SUPPORTED_MIME_TYPES = {
-            Documents.MIME_PDF, Documents.MIME_EPUB, Documents.MIME_TXT};
 
     private static final int TYPE_CONTINUE = 0;
     private static final int TYPE_SECTION = 1;
@@ -58,10 +59,13 @@ public class LibraryFragment extends Fragment {
     private static final class AddItem { }
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    /** Something was changed on another phone, or has just come in from the cloud. */
+    private final Runnable reload = this::load;
     private final List<Object> items = new ArrayList<>();
     private final Map<String, Integer> noteCounts = new HashMap<>();
     private LibraryAdapter adapter;
 
+    private final DrivePermission drivePermission = new DrivePermission(this);
     private final ActivityResultLauncher<String[]> documentPicker =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::onDocumentPicked);
 
@@ -71,7 +75,7 @@ public class LibraryFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_library, container, false);
 
-        view.findViewById(R.id.btnLibraryAdd).setOnClickListener(v -> documentPicker.launch(SUPPORTED_MIME_TYPES));
+        view.findViewById(R.id.btnLibraryAdd).setOnClickListener(v -> documentPicker.launch(Documents.MIME_TYPES));
         view.findViewById(R.id.btnLibrarySearch).setOnClickListener(v ->
                 Messages.show(view, R.string.search_soon, requireActivity().findViewById(R.id.bottomNav)));
 
@@ -93,7 +97,14 @@ public class LibraryFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        Store.observe(reload);
         load();
+    }
+
+    @Override
+    public void onPause() {
+        Store.stopObserving(reload);
+        super.onPause();
     }
 
     @Override
@@ -102,19 +113,13 @@ public class LibraryFragment extends Fragment {
         super.onDestroy();
     }
 
-    // Adds the two built-in samples the first time, then reads the books and their note counts.
+    // Reads the books and their note counts.
     private void load() {
         final Context app = requireContext().getApplicationContext();
         executor.execute(() -> {
-            AppDatabase db = AppDatabase.get(app);
-            long now = System.currentTimeMillis();
-            db.bookDao().insertIfMissing(sample("sample-tr", app.getString(R.string.library_sample_turkish), now));
-            db.bookDao().insertIfMissing(sample("sample-en", app.getString(R.string.library_sample_english), now));
-            List<Book> books = db.bookDao().all();
+            List<Book> books = Store.get(app).books();
             Map<String, Integer> counts = new HashMap<>();
-            for (DocCount count : db.noteDao().countsPerDocument()) {
-                counts.put(count.docKey, count.count);
-            }
+            for (Note note : Store.get(app).notesWithText()) counts.merge(note.docKey, 1, Integer::sum);
             if (!isAdded() || getActivity() == null) return;
             requireActivity().runOnUiThread(() -> {
                 if (!isAdded()) return;
@@ -123,15 +128,6 @@ public class LibraryFragment extends Fragment {
                 show(books);
             });
         });
-    }
-
-    private static Book sample(String docKey, String title, long now) {
-        Book book = new Book();
-        book.docKey = docKey;
-        book.title = title;
-        book.kind = Book.KIND_SAMPLE;
-        book.addedAt = now;
-        return book;
     }
 
     private void show(List<Book> books) {
@@ -150,30 +146,45 @@ public class LibraryFragment extends Fragment {
 
     private void onDocumentPicked(@Nullable Uri uri) {
         if (uri == null) return;
-        // Keep access to the file, so the book can be opened again from the library.
-        try {
-            requireContext().getContentResolver().takePersistableUriPermission(uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (SecurityException ignored) {
-            // Some providers do not allow it; the book still opens now.
-        }
         final Context app = requireContext().getApplicationContext();
-        final Book book = new Book();
-        book.docKey = uri.toString();
-        book.title = Documents.displayName(app, uri, app.getString(R.string.library_untitled));
-        book.kind = Documents.kindOf(app, uri);
-        book.addedAt = System.currentTimeMillis();
-        book.lastOpenedAt = book.addedAt;
         executor.execute(() -> {
-            AppDatabase.get(app).bookDao().insertIfMissing(book);
-            AppDatabase.get(app).bookDao().touch(book.docKey, System.currentTimeMillis());
-            if (getActivity() != null) getActivity().runOnUiThread(() -> openBook(book));
+            Book added = null;
+            try {
+                added = BookFiles.add(app, uri);
+                Book known = Store.get(app).book(added.docKey);
+                Store.get(app).addBook(added);
+                // The user has this book already: go on where they stopped.
+                if (known != null) added = known;
+            } catch (IOException | RuntimeException e) {
+                Log.w("Library", "Could not add " + uri, e);
+            }
+            final Book book = added;
+            if (getActivity() == null) return;
+            requireActivity().runOnUiThread(() -> {
+                if (book != null) onBookAdded(book);
+                else if (getView() != null) Messages.show(getView(), R.string.reader_load_failed,
+                        requireActivity().findViewById(R.id.bottomNav));
+            });
         });
     }
 
-    // Opens the book, at the sentence where the reader stopped last time.
+    // The first book is the moment to ask for Google Drive: that is where its file should go.
+    private void onBookAdded(Book book) {
+        if (!isAdded()) return;
+        if (BookSync.hasAsked(requireContext())) {
+            BookSync.sync(requireContext());
+            openBook(book);
+        } else {
+            drivePermission.ask(granted -> openBook(book));
+        }
+    }
+
+    // Opens the book, at the sentence where the reader stopped last time. Its own screen gets the file when
+    // that is not on this phone.
     private void openBook(Book book) {
-        if (isAdded()) startActivity(ReaderLauncher.forBook(requireContext(), book));
+        if (!isAdded()) return;
+        if (!book.isSample() && BookFiles.find(requireContext(), book.docKey) == null) openDetail(book);
+        else startActivity(ReaderLauncher.forBook(requireContext(), book));
     }
 
     // Shows the book's own screen on top of the library; Back returns here.
@@ -276,7 +287,7 @@ public class LibraryFragment extends Fragment {
     private class AddHolder extends RecyclerView.ViewHolder {
         AddHolder(@NonNull View itemView) {
             super(itemView);
-            itemView.findViewById(R.id.addTile).setOnClickListener(v -> documentPicker.launch(SUPPORTED_MIME_TYPES));
+            itemView.findViewById(R.id.addTile).setOnClickListener(v -> documentPicker.launch(Documents.MIME_TYPES));
         }
     }
 

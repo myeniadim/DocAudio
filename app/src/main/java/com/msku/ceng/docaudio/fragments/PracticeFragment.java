@@ -15,8 +15,8 @@ import androidx.fragment.app.Fragment;
 
 import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.activities.PracticeActivity;
-import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.util.Leitner;
 import java.time.ZoneId;
 import java.util.List;
@@ -36,6 +36,8 @@ public class PracticeFragment extends Fragment {
     private static final int MAX_UPCOMING = 3;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    /** Something was changed on another phone, or has just come in from the cloud. */
+    private final Runnable reload = this::load;
     /** Note.TYPE_WORD, Note.TYPE_QUESTION, or null for everything that is due. */
     private String selectedType;
     private int dueWords, dueQuestions;
@@ -65,9 +67,20 @@ public class PracticeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        Store.observe(reload);
+        load();
+    }
+
+    @Override
+    public void onPause() {
+        Store.stopObserving(reload);
+        super.onPause();
+    }
+
+    private void load() {
         final Context app = requireContext().getApplicationContext();
         executor.execute(() -> {
-            List<Note> cards = AppDatabase.get(app).noteDao().practiceNotes();
+            List<Note> cards = Store.get(app).practiceNotes();
             if (getActivity() != null) {
                 requireActivity().runOnUiThread(() -> {
                     if (isAdded() && getView() != null) showCards(cards);

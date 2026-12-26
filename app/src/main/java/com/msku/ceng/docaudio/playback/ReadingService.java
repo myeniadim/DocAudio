@@ -23,13 +23,14 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import com.msku.ceng.docaudio.R;
-import com.msku.ceng.docaudio.data.AppDatabase;
+import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.util.Languages;
 import com.msku.ceng.docaudio.util.ReaderLauncher;
 import com.msku.ceng.docaudio.util.ReadingSpeed;
@@ -38,8 +39,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Reads a document aloud, also when the reader is closed or the screen is off. The reader binds to it to
@@ -78,6 +77,7 @@ public class ReadingService extends Service {
 
     // How long a paused reading stays in the notification.
     private static final long PAUSED_TIMEOUT_MS = 10 * 60 * 1000;
+    private static final long SAVE_EVERY_MS = 60 * 1000;
     // Longer than any single sentence takes; renewed with every sentence.
     private static final long WAKE_LOCK_MS = 5 * 60 * 1000;
 
@@ -85,7 +85,6 @@ public class ReadingService extends Service {
 
     private final IBinder binder = new LocalBinder();
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
     private final Runnable leaveLater = this::leaveForeground;
 
     private TextToSpeech tts;
@@ -99,6 +98,8 @@ public class ReadingService extends Service {
     private String title = "";
     private List<String> sentences = Collections.emptyList();
     private int index = 0;
+    /** When the position was last saved, on the clock of {@link SystemClock#elapsedRealtime()}. */
+    private long savedAt;
     private boolean playing = false;
     private int utteranceCount = 0;
     private String utteranceId = "";
@@ -248,7 +249,6 @@ public class ReadingService extends Service {
         running = null;
         tts.shutdown();
         session.release();
-        dbExecutor.shutdown();
         super.onDestroy();
     }
 
@@ -371,7 +371,7 @@ public class ReadingService extends Service {
         index = target;
         wordStart = 0;
         if (listener != null) listener.onSentenceChanged(index);
-        saveProgress();
+        if (!playing || SystemClock.elapsedRealtime() - savedAt >= SAVE_EVERY_MS) saveProgress();
         if (playing) speak();
         updateSession();
     }
@@ -392,6 +392,11 @@ public class ReadingService extends Service {
         handler.removeCallbacks(leaveLater);
         handler.postDelayed(leaveLater, PAUSED_TIMEOUT_MS);
         if (listener != null) listener.onPlayingChanged(false);
+    }
+
+    /** Stops whatever is being read, because the user signs out. */
+    public static void closeAny() {
+        if (running != null) running.closeDocument();
     }
 
     private void closeDocument() {
@@ -486,14 +491,12 @@ public class ReadingService extends Service {
         return language != null ? language : Languages.forNotes(this);
     }
 
-    // Kept up to date with every sentence, so nothing is lost if the system ends the app.
+    // Every pause and every jump while paused is saved. While reading, once in a while is enough: each time is a write to the cloud, and
+    // only the last minute is lost if the system ends the app.
     private void saveProgress() {
-        final String key = docKey;
-        final int position = index;
-        final int count = sentences.size();
-        final Context app = getApplicationContext();
-        dbExecutor.execute(() -> AppDatabase.get(app).bookDao()
-                .saveProgress(key, position, count, System.currentTimeMillis()));
+        if (sentences.isEmpty()) return;
+        savedAt = SystemClock.elapsedRealtime();
+        Store.get(this).saveProgress(docKey, index, sentences.size());
     }
 
     // ---- Notification and media session ----

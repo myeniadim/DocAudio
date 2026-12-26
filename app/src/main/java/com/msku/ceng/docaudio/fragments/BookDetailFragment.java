@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,18 +26,23 @@ import com.msku.ceng.docaudio.activities.MindMapActivity;
 import com.msku.ceng.docaudio.activities.NotesActivity;
 import com.msku.ceng.docaudio.activities.PracticeActivity;
 import com.msku.ceng.docaudio.activities.ReaderActivity;
-import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Book;
+import com.msku.ceng.docaudio.data.BookFiles;
+import com.msku.ceng.docaudio.data.BookSync;
 import com.msku.ceng.docaudio.data.Chapter;
 import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.playback.ReadingService;
 import com.msku.ceng.docaudio.ui.BookCovers;
 import com.msku.ceng.docaudio.ui.ChapterRow;
+import com.msku.ceng.docaudio.ui.DrivePermission;
 import com.msku.ceng.docaudio.ui.Messages;
 import com.msku.ceng.docaudio.ui.NoteDialogs;
 import com.msku.ceng.docaudio.util.Documents;
 import com.msku.ceng.docaudio.util.Leitner;
 import com.msku.ceng.docaudio.util.ReaderLauncher;
+import java.io.File;
+import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -51,6 +57,10 @@ public class BookDetailFragment extends Fragment {
     private static final int CHAPTERS_SHOWN = 4;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    /** Something was changed on another phone, or has just come in from the cloud. */
+    private final Runnable reload = this::load;
+    /** The file is on its way to or from Google Drive. */
+    private final Runnable syncChanged = this::showFile;
     /** Null until it is read from the database. */
     private Book book;
     private int noteCount, dueCount;
@@ -58,8 +68,11 @@ public class BookDetailFragment extends Fragment {
     /** 0 while unknown, and for documents without pages. */
     private int pageCount;
 
+    private final DrivePermission drivePermission = new DrivePermission(this);
     private final ActivityResultLauncher<Intent> notesLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onNotesClosed);
+    private final ActivityResultLauncher<String[]> filePicker =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::onFilePicked);
 
     public static BookDetailFragment newInstance(String docKey) {
         Bundle args = new Bundle();
@@ -79,6 +92,9 @@ public class BookDetailFragment extends Fragment {
         view.findViewById(R.id.btnListen).setOnClickListener(v -> {
             if (book != null) startActivity(ReaderLauncher.forBook(requireContext(), book));
         });
+        view.findViewById(R.id.btnChooseFile).setOnClickListener(v -> filePicker.launch(Documents.MIME_TYPES));
+        view.findViewById(R.id.btnTryAgain).setOnClickListener(v -> drivePermission.ask(granted -> download()));
+        view.findViewById(R.id.btnSaveToDrive).setOnClickListener(v -> saveToDrive());
         view.findViewById(R.id.statNotes).setOnClickListener(v -> openNotes(NotesActivity.class));
         view.findViewById(R.id.btnMindMap).setOnClickListener(v -> openNotes(MindMapActivity.class));
         view.findViewById(R.id.statDue).setOnClickListener(v -> practice());
@@ -95,7 +111,16 @@ public class BookDetailFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        Store.observe(reload);
+        BookSync.observe(syncChanged);
         load();
+    }
+
+    @Override
+    public void onPause() {
+        Store.stopObserving(reload);
+        BookSync.stopObserving(syncChanged);
+        super.onPause();
     }
 
     @Override
@@ -113,19 +138,19 @@ public class BookDetailFragment extends Fragment {
         final String docKey = docKey();
         final boolean pagesKnown = pageCount > 0;
         executor.execute(() -> {
-            AppDatabase db = AppDatabase.get(app);
-            Book found = db.bookDao().find(docKey);
-            List<Note> notes = db.noteDao().forDocument(docKey);
-            List<Chapter> foundChapters = db.chapterDao().forDocument(docKey);
-            int ideas = db.ideaDao().countForDocument(docKey);
+            Store store = Store.get(app);
+            Book found = store.book(docKey);
+            List<Note> notes = store.notes(docKey);
+            int ideas = store.ideas(docKey).size();
+            File file = BookFiles.find(app, docKey);
             onScreen(() -> {
-                show(found, notes, foundChapters);
+                show(found, notes);
                 setText(R.id.mindMapCount, ideas == 0 ? getString(R.string.map_start)
                         : getResources().getQuantityString(R.plurals.map_ideas, ideas, ideas));
             });
             // The file has to be opened to count its pages, so that comes after the rest.
-            if (found == null || pagesKnown || !Book.KIND_PDF.equals(found.kind)) return;
-            int pages = Documents.pageCount(app, Uri.parse(docKey));
+            if (found == null || file == null || pagesKnown || !Book.KIND_PDF.equals(found.kind)) return;
+            int pages = Documents.pageCount(file);
             onScreen(() -> {
                 pageCount = pages;
                 showKind();
@@ -142,13 +167,14 @@ public class BookDetailFragment extends Fragment {
         });
     }
 
-    private void show(@Nullable Book found, List<Note> notes, List<Chapter> foundChapters) {
+    private void show(@Nullable Book found, List<Note> notes) {
         if (found == null) {
             close();
             return;
         }
         book = found;
-        chapters = foundChapters;
+        chapters = found.chapters;
+        showFile();
         countNotes(notes);
 
         View cover = requireView().findViewById(R.id.detailCover);
@@ -173,6 +199,45 @@ public class BookDetailFragment extends Fragment {
         // The built-in samples are always in the library, so they cannot be removed.
         more.setVisibility(book.isSample() ? View.INVISIBLE : View.VISIBLE);
         requireView().findViewById(R.id.detailContent).setVisibility(View.VISIBLE);
+    }
+
+    // Without its file a book cannot be read, but its notes and mind map still open.
+    private void showFile() {
+        if (book == null || getView() == null) return;
+        BookSync.State state = BookSync.stateOf(requireContext(), book);
+        if (state == BookSync.State.NOT_HERE) {
+            // Calls this again, with the download on its way.
+            download();
+            return;
+        }
+        boolean downloading = state == BookSync.State.DOWNLOADING;
+        boolean failed = state == BookSync.State.FAILED;
+        boolean missing = state == BookSync.State.MISSING;
+        setVisible(R.id.listenBox, !downloading && !failed && !missing);
+        setVisible(R.id.fileComing, downloading);
+        setVisible(R.id.fileMissing, failed || missing);
+        setVisible(R.id.btnTryAgainBox, failed);
+        TextView choose = requireView().findViewById(R.id.btnChooseFile);
+        choose.setBackgroundResource(missing ? R.drawable.bg_primary_button : R.drawable.bg_input);
+        setVisible(R.id.onlyHere, state == BookSync.State.ONLY_HERE);
+        ((ProgressBar) requireView().findViewById(R.id.fileProgress)).setProgress(BookSync.percentOf(book.docKey));
+        setText(R.id.fileMissingTitle, getString(failed ? R.string.book_download_failed : R.string.book_file_missing));
+        setText(R.id.fileMissingText, getString(failed ? R.string.book_download_failed_text
+                : R.string.book_file_missing_text));
+    }
+
+    private void download() {
+        if (book != null && getContext() != null) BookSync.download(requireContext(), book);
+    }
+
+    // The upload starts by itself once there is access, see DrivePermission.
+    private void saveToDrive() {
+        drivePermission.ask(granted ->
+                showMessage(granted ? R.string.book_saving : R.string.book_not_saved));
+    }
+
+    private void setVisible(int viewId, boolean visible) {
+        requireView().findViewById(viewId).setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     private String metaText() {
@@ -221,7 +286,33 @@ public class BookDetailFragment extends Fragment {
     }
 
     private void openChapter(int index) {
-        if (index < chapters.size()) startActivity(ReaderLauncher.forChapter(requireContext(), chapters.get(index)));
+        if (index < chapters.size()) {
+            startActivity(ReaderLauncher.forChapter(requireContext(), docKey(), chapters.get(index)));
+        }
+    }
+
+    // The file was missing and the user has chosen one. Only the same file will do: the notes are stored by
+    // their place in its text.
+    private void onFilePicked(@Nullable Uri uri) {
+        if (uri == null) return;
+        final Context app = requireContext().getApplicationContext();
+        executor.execute(() -> {
+            String chosen = null;
+            try {
+                chosen = BookFiles.add(app, uri).docKey;
+            } catch (IOException | RuntimeException e) {
+                Log.w("BookDetail", "Could not read " + uri, e);
+            }
+            final boolean failed = chosen == null;
+            final boolean same = docKey().equals(chosen);
+            // A different file is only kept when it belongs to another book of the library.
+            if (!failed && !same && Store.get(app).book(chosen) == null) BookFiles.delete(app, chosen);
+            onScreen(() -> {
+                if (same) BookSync.sync(app);
+                else showMessage(failed ? R.string.reader_load_failed : R.string.book_other_file);
+                load();
+            });
+        });
     }
 
     private void countNotes(List<Note> notes) {
@@ -284,20 +375,16 @@ public class BookDetailFragment extends Fragment {
         menu.show();
     }
 
-    // Deletes the book with its notes. The file itself is not touched, only our access to it is given up.
+    // Deletes the book with its notes and our copies of the file, here and in Google Drive. The file the user has picked is not touched.
     private void removeBook() {
         if (getContext() == null) return;
         final Context app = requireContext().getApplicationContext();
         final String docKey = docKey();
         ReadingService.close(docKey);
         executor.execute(() -> {
-            AppDatabase.get(app).deleteBook(docKey);
-            try {
-                app.getContentResolver().releasePersistableUriPermission(Uri.parse(docKey),
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } catch (SecurityException ignored) {
-                // The provider never gave lasting access, so there is nothing to release.
-            }
+            Book removed = Store.get(app).book(docKey);
+            Store.get(app).deleteBook(docKey);
+            if (removed != null) BookSync.delete(app, removed);
             onScreen(() -> {
                 showMessage(R.string.library_removed);
                 close();

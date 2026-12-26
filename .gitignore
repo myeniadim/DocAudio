@@ -15,3 +15,5 @@
 .cxx
 local.properties
 /docs/
+# Comes from the Firebase console, like the keys in local.properties
+google-services.json

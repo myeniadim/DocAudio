@@ -39,7 +39,6 @@ public final class DocumentText {
             }
             if (textAt >= text.length() || textAt == last) continue;
             chapter.startOffset = textAt;
-            chapter.position = kept.size();
             kept.add(chapter);
             last = textAt;
         }

@@ -1,5 +1,6 @@
 package com.msku.ceng.docaudio.activities;
 
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -14,7 +15,9 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
+import com.google.firebase.auth.FirebaseAuth;
 import com.msku.ceng.docaudio.R;
+import com.msku.ceng.docaudio.data.BookSync;
 import com.msku.ceng.docaudio.fragments.LibraryFragment;
 import com.msku.ceng.docaudio.fragments.NotesFragment;
 import com.msku.ceng.docaudio.fragments.PracticeFragment;
@@ -39,6 +42,11 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            startActivity(new Intent(this, SignInActivity.class));
+            finish();
+            return;
+        }
         // The cream background is light, so the status and navigation bar icons must be dark.
         EdgeToEdge.enable(this,
                 SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -63,6 +71,13 @@ public class MainActivity extends AppCompatActivity {
         } else {
             selectTab(TAB_LIBRARY);
         }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // Tries again what did not reach Google Drive the last time.
+        if (FirebaseAuth.getInstance().getCurrentUser() != null) BookSync.sync(this);
     }
 
     @Override

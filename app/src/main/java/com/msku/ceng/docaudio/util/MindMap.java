@@ -28,9 +28,9 @@ public final class MindMap {
 
     /** The branches in the order the ideas were added. */
     public static List<Branch> branches(List<Idea> ideas) {
-        Map<Long, Branch> branches = new LinkedHashMap<>();
+        Map<String, Branch> branches = new LinkedHashMap<>();
         for (Idea idea : ideas) {
-            if (idea.parentId == Idea.BOOK) branches.put(idea.id, new Branch(idea));
+            if (Idea.BOOK.equals(idea.parentId)) branches.put(idea.id, new Branch(idea));
         }
         for (Idea idea : ideas) {
             Branch branch = branches.get(idea.parentId);

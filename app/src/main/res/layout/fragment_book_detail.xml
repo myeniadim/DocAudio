@@ -173,7 +173,100 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- Instead of the listen button while the file of the book comes from Google Drive. -->
+            <LinearLayout
+                android:id="@+id/fileComing"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_card_sand"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/book_downloading"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <ProgressBar
+                    android:id="@+id/fileProgress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginTop="10dp"
+                    android:max="100"
+                    android:progressDrawable="@drawable/progress_book" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/book_downloading_text"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Instead of the listen button when the file of the book cannot be had. -->
+            <LinearLayout
+                android:id="@+id/fileMissing"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_card_white"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/fileMissingTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_primary"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/fileMissingText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+
+                <FrameLayout
+                    android:id="@+id/btnTryAgainBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_offset_shadow_small">
+
+                    <TextView
+                        android:id="@+id/btnTryAgain"
+                        style="@style/DocAudio.Button.Primary"
+                        android:text="@string/book_try_again" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_offset_shadow_small">
+
+                    <TextView
+                        android:id="@+id/btnChooseFile"
+                        style="@style/DocAudio.Button"
+                        android:layout_marginEnd="3dp"
+                        android:layout_marginBottom="3dp"
+                        android:text="@string/book_choose_file" />
+                </FrameLayout>
+            </LinearLayout>
+
             <FrameLayout
+                android:id="@+id/listenBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -318,6 +411,48 @@
                     <ImageView style="@style/DocAudio.SettingChevron" />
                 </LinearLayout>
             </FrameLayout>
+
+            <!-- The book works, but its file is not in Google Drive. -->
+            <LinearLayout
+                android:id="@+id/onlyHere"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_card_white"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/book_only_here"
+                    android:textColor="@color/text_primary"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/book_only_here_text"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_offset_shadow_small">
+
+                    <TextView
+                        android:id="@+id/btnSaveToDrive"
+                        style="@style/DocAudio.Button"
+                        android:layout_marginEnd="3dp"
+                        android:layout_marginBottom="3dp"
+                        android:text="@string/book_save_to_drive" />
+                </FrameLayout>
+            </LinearLayout>
 
             <!-- Only for books with contents: a few chapters around the current one. -->
             <LinearLayout

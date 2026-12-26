@@ -17,8 +17,8 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.msku.ceng.docaudio.R;
-import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.util.Leitner;
 import com.msku.ceng.docaudio.util.PracticeSession;
 import java.time.ZoneId;
@@ -103,7 +103,7 @@ public class PracticeActivity extends AppCompatActivity {
         dbExecutor.execute(() -> {
             long now = System.currentTimeMillis();
             List<Note> cards = new ArrayList<>();
-            for (Note note : AppDatabase.get(this).noteDao().practiceNotes()) {
+            for (Note note : Store.get(this).practiceNotes()) {
                 boolean wanted = (type == null || type.equals(note.type))
                         && (docKey == null || docKey.equals(note.docKey));
                 if (wanted && (allCards || Leitner.isDue(note.practiceDueAt, now))) cards.add(note);
@@ -119,12 +119,7 @@ public class PracticeActivity extends AppCompatActivity {
     private void rate(Leitner.Rating rating) {
         if (session.isFinished() || !session.isAnswerShown()) return;
         Note changed = session.rate(rating, System.currentTimeMillis(), ZoneId.systemDefault());
-        if (changed != null) {
-            final long id = changed.id;
-            final int box = changed.practiceBox;
-            final long dueAt = changed.practiceDueAt;
-            dbExecutor.execute(() -> AppDatabase.get(this).noteDao().schedulePractice(id, box, dueAt));
-        }
+        if (changed != null) Store.get(this).schedulePractice(changed);
         render();
     }
 

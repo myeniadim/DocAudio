@@ -1,16 +1,13 @@
 package com.msku.ceng.docaudio.data;
 
 import androidx.annotation.NonNull;
-import androidx.room.ColumnInfo;
-import androidx.room.Entity;
-import androidx.room.Index;
-import androidx.room.PrimaryKey;
+
+import com.google.firebase.firestore.DocumentId;
 
 /**
  * A note attached to a piece of text in a document. It remembers where the text is (character
  * offsets) and the quoted text itself, so a changed extraction can be detected later.
  */
-@Entity(tableName = "notes", indices = {@Index("docKey")})
 public class Note {
 
     public static final String TYPE_HIGHLIGHT = "HIGHLIGHT";
@@ -18,10 +15,11 @@ public class Note {
     public static final String TYPE_WORD = "WORD";
     public static final String TYPE_QUESTION = "QUESTION";
 
-    @PrimaryKey(autoGenerate = true)
-    public long id;
+    /** Given by {@link Store} when the note is saved. */
+    @DocumentId
+    public String id;
 
-    /** Identifies the document: its URI, or "sample-tr" / "sample-en" for the built-in samples. */
+    /** The book it belongs to, see {@link Book#docKey}. */
     @NonNull
     public String docKey = "";
 
@@ -48,11 +46,9 @@ public class Note {
     public boolean addToPractice;
 
     /** The Leitner box of the practice card (1 to 3), see {@link com.msku.ceng.docaudio.util.Leitner}. */
-    @ColumnInfo(defaultValue = "1")
     public int practiceBox = 1;
 
     /** When the card is due again, in milliseconds. 0 for a new card, which is due at once. */
-    @ColumnInfo(defaultValue = "0")
     public long practiceDueAt;
 
     public long createdAt;

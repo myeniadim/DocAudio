@@ -17,8 +17,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.activities.ReaderActivity;
 import com.msku.ceng.docaudio.adapters.NoteListAdapter;
-import com.msku.ceng.docaudio.data.AppDatabase;
+import com.msku.ceng.docaudio.data.Book;
 import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.ui.Messages;
 import com.msku.ceng.docaudio.ui.NoteDialogs;
 import com.msku.ceng.docaudio.util.ReaderLauncher;
@@ -35,6 +36,8 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
     private static final String FILTER_ALL = "ALL";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    /** Something was changed on another phone, or has just come in from the cloud. */
+    private final Runnable reload = this::load;
     private final List<Note> allNotes = new ArrayList<>();
     private String filter = FILTER_ALL;
 
@@ -73,7 +76,14 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
     @Override
     public void onResume() {
         super.onResume();
+        Store.observe(reload);
         load();
+    }
+
+    @Override
+    public void onPause() {
+        Store.stopObserving(reload);
+        super.onPause();
     }
 
     @Override
@@ -85,7 +95,7 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
     private void load() {
         final Context app = requireContext().getApplicationContext();
         executor.execute(() -> {
-            List<Note> notes = AppDatabase.get(app).noteDao().allWithText();
+            List<Note> notes = Store.get(app).notesWithText();
             if (getActivity() == null) return;
             requireActivity().runOnUiThread(() -> {
                 if (!isAdded()) return;
@@ -141,8 +151,8 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
 
     // The built-in samples are named like in the library, whatever title the note was saved with.
     private String titleOf(Note note) {
-        if (note.docKey.startsWith("sample-")) {
-            return getString(note.docKey.endsWith("-en") ? R.string.library_sample_english
+        if (Book.isSample(note.docKey)) {
+            return getString(Book.SAMPLE_ENGLISH.equals(note.docKey) ? R.string.library_sample_english
                     : R.string.library_sample_turkish);
         }
         return note.docTitle == null || note.docTitle.isEmpty() ? getString(R.string.library_untitled) : note.docTitle;
@@ -168,14 +178,10 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
     @Override
     public void onDelete(Note note) {
         final Context app = requireContext().getApplicationContext();
-        NoteDialogs.confirmDelete(requireContext(), note, () -> executor.execute(() -> {
-            AppDatabase.get(app).noteDao().delete(note);
-            if (getActivity() != null) {
-                requireActivity().runOnUiThread(() -> {
-                    allNotes.remove(note);
-                    refresh();
-                });
-            }
-        }));
+        NoteDialogs.confirmDelete(requireContext(), note, () -> {
+            Store.get(app).deleteNote(note);
+            allNotes.remove(note);
+            if (isAdded()) refresh();
+        });
     }
 }

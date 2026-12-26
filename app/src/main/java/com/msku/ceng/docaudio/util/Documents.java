@@ -10,6 +10,8 @@ import com.msku.ceng.docaudio.data.Book;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -22,6 +24,8 @@ public final class Documents {
     public static final String MIME_PDF = "application/pdf";
     public static final String MIME_EPUB = "application/epub+zip";
     public static final String MIME_TXT = "text/plain";
+    /** Everything the app can read. */
+    public static final String[] MIME_TYPES = {MIME_PDF, MIME_EPUB, MIME_TXT};
 
     private Documents() { }
 
@@ -49,11 +53,14 @@ public final class Documents {
         return MIME_EPUB.equals(mimeType) ? Book.KIND_EPUB : Book.KIND_TXT;
     }
 
+    public static String mimeTypeOf(String kind) {
+        if (Book.KIND_PDF.equals(kind)) return MIME_PDF;
+        return Book.KIND_EPUB.equals(kind) ? MIME_EPUB : MIME_TXT;
+    }
+
     /** Reads the text of the document and its chapters. Slow, so not for the main thread. */
-    public static DocumentText read(Context context, Uri uri) throws IOException {
-        String kind = kindOf(context, uri);
-        try (InputStream in = context.getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new IOException("Cannot open " + uri);
+    public static DocumentText read(Context context, File file, String kind) throws IOException {
+        try (InputStream in = new FileInputStream(file)) {
             if (Book.KIND_EPUB.equals(kind)) return Epub.read(in);
             if (Book.KIND_PDF.equals(kind)) {
                 PDFBoxResourceLoader.init(context.getApplicationContext());
@@ -73,10 +80,9 @@ public final class Documents {
     }
 
     /** How many pages the PDF has, or 0 when it cannot be opened. */
-    public static int pageCount(Context context, Uri uri) {
-        try (ParcelFileDescriptor file = context.getContentResolver().openFileDescriptor(uri, "r")) {
-            if (file == null) return 0;
-            try (PdfRenderer pdf = new PdfRenderer(file)) {
+    public static int pageCount(File file) {
+        try (ParcelFileDescriptor opened = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) {
+            try (PdfRenderer pdf = new PdfRenderer(opened)) {
                 return pdf.getPageCount();
             }
         } catch (IOException | RuntimeException e) {
