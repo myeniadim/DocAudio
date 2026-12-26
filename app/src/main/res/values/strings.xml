@@ -6,13 +6,13 @@
     <string name="reader_loading">Loading document…</string>
     <string name="reader_tts_error">Speech failed. Make sure a %1$s text-to-speech voice is installed.</string>
     <string name="reader_load_failed">Could not read this document</string>
+    <string name="reader_file_missing">The file of this book is not on this phone. Open the book in your library to get it.</string>
     <string name="reader_empty_document">No readable text found. Scanned PDFs are not supported yet.</string>
     <string name="reader_protected">This book is locked (DRM) and can’t be read.</string>
     <string name="reader_overline">NOW READING</string>
     <string name="reader_overline_chapter">CHAPTER %1$d</string>
     <string name="contents_title">Contents</string>
     <string name="contents_page">p. %1$d</string>
-    <string name="reader_sample_title">Sample text</string>
     <string name="reader_status_sentence">Sentence %1$d of %2$d</string>
     <string name="reader_finished">Finished</string>
     <string name="reader_back">Back</string>
@@ -103,13 +103,27 @@
     <string name="library_book_options">Options for %1$s</string>
     <string name="library_remove">Remove book</string>
     <string name="library_remove_title">Remove this book?</string>
-    <string name="library_remove_message">“%1$s” will leave your library, and its notes (%2$d), highlights and mind map will be deleted. The file itself stays on your phone. This can’t be undone.</string>
+    <string name="library_remove_message">“%1$s”, its notes (%2$d), highlights and mind map will be deleted, also from your Google Drive. The file you added it from is not touched. This can’t be undone.</string>
     <string name="library_remove_confirm">Remove</string>
     <string name="library_removed">Book removed</string>
     <string name="library_untitled">Untitled</string>
     <string name="library_meta_new">New · %1$s</string>
     <string name="library_meta_progress">%1$d%% · %2$s</string>
     <string name="book_start">Start listening</string>
+    <string name="book_file_missing">This book’s file is missing</string>
+    <string name="book_file_missing_text">It is not in your Google Drive. Choose the same file again and your notes will be back in their places.</string>
+    <string name="book_downloading">Getting the book from Google Drive…</string>
+    <string name="book_downloading_text">You can already open your notes.</string>
+    <string name="book_download_failed">Could not get this book</string>
+    <string name="book_download_failed_text">Check your internet connection. DocAudio also needs your permission to use its folder in Google Drive.</string>
+    <string name="book_try_again">Try again</string>
+    <string name="book_only_here">Only on this phone</string>
+    <string name="book_only_here_text">Your notes are saved, but this book is not in your Google Drive yet.</string>
+    <string name="book_save_to_drive">Save to Google Drive</string>
+    <string name="book_not_saved">Could not save it to Google Drive</string>
+    <string name="book_saving">Saving to Google Drive…</string>
+    <string name="book_choose_file">Choose the file again</string>
+    <string name="book_other_file">That is a different file. Choose the one you added this book from.</string>
     <string name="book_not_started">Not started yet</string>
     <string name="book_kind_pages">%1$s · %2$s</string>
     <plurals name="book_pages">
@@ -186,9 +200,8 @@
     <string name="practice_your_cards">Your cards</string>
     <string name="practice_again_missed">Practice missed (%1$d)</string>
     <string name="practice_finish">Done</string>
-    <string name="profile_initial">G</string>
-    <string name="profile_guest">Guest</string>
-    <string name="profile_guest_sub">Your notes stay on this phone</string>
+    <string name="profile_saved">All changes saved</string>
+    <string name="profile_not_saved">Some changes are not saved yet</string>
     <string name="profile_stat_books">Books</string>
     <string name="profile_stat_notes">Notes</string>
     <string name="profile_stat_words">Words</string>
@@ -201,8 +214,22 @@
     <string name="setting_language">Languages I speak</string>
     <string name="setting_theme">Theme</string>
     <string name="setting_theme_value">Light</string>
-    <string name="setting_account">Account</string>
-    <string name="setting_account_value">Sign in</string>
+
+    <!-- Signing in and out -->
+    <string name="sign_in_name_start" translatable="false">Doc</string>
+    <string name="sign_in_name_end" translatable="false">Audio</string>
+    <string name="sign_in_pitch">Listen to your books and keep your notes.</string>
+    <string name="sign_in_drive">Your books stay in your own Google Drive.</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="sign_in_busy">Signing in…</string>
+    <string name="sign_in_fetching">Getting your library…</string>
+    <string name="sign_in_no_account">There is no Google account on this phone. Add one in the phone’s settings.</string>
+    <string name="sign_in_failed">Could not sign in. Check your internet connection and try again.</string>
+    <string name="sign_out">Sign out</string>
+    <string name="signing_out">Signing out…</string>
+    <string name="sign_out_title">Sign out now?</string>
+    <string name="sign_out_message">Some changes are not in your account yet. If you sign out now, they will be lost. Connect to the internet first to keep them.</string>
+    <string name="sign_out_books_message">Some books are not in your Google Drive yet. If you sign out now, you will have to choose their files again. Your notes are saved.</string>
     <string name="notes_filter_all">All %1$d</string>
     <string name="notes_filter_text">Notes %1$d</string>
     <string name="notes_filter_word">Words %1$d</string>

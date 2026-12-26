@@ -1,29 +1,29 @@
 package com.msku.ceng.docaudio.data;
 
 import androidx.annotation.NonNull;
-import androidx.room.Entity;
-import androidx.room.Index;
-import androidx.room.PrimaryKey;
+
+import com.google.firebase.firestore.DocumentId;
 
 /** One box of a book's mind map, written by the user. */
-@Entity(tableName = "ideas", indices = {@Index("docKey")})
 public class Idea {
 
     /** {@link #parentId} of an idea that is connected to the book itself. */
-    public static final long BOOK = 0;
+    public static final String BOOK = "";
 
     /** {@link #startOffset} of an idea that does not come from a sentence. */
     public static final int NO_SENTENCE = -1;
 
-    @PrimaryKey(autoGenerate = true)
-    public long id;
+    /** Given by {@link Store} when the idea is saved; null until then. */
+    @DocumentId
+    public String id;
 
-    /** The document, see {@link Note#docKey}. */
+    /** The book it belongs to, see {@link Book#docKey}. */
     @NonNull
     public String docKey = "";
 
     /** The idea this one is connected to, or {@link #BOOK}. */
-    public long parentId = BOOK;
+    @NonNull
+    public String parentId = BOOK;
 
     @NonNull
     public String text = "";
@@ -33,6 +33,8 @@ public class Idea {
 
     /** The sentence the idea comes from, or null. */
     public String quote;
+
+    public long createdAt;
 
     public boolean hasSentence() {
         return startOffset >= 0;

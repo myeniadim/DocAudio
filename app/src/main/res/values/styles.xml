@@ -50,6 +50,17 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <!-- The app's name on the sign-in screen. -->
+    <style name="DocAudio.Name" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/fraunces_family</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">34sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
     <!-- Small uppercase caption such as "SETTINGS". -->
     <style name="DocAudio.Overline" parent="">
         <item name="android:layout_width">wrap_content</item>

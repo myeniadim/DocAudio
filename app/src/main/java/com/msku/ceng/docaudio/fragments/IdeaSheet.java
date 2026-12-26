@@ -26,9 +26,9 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.msku.ceng.docaudio.R;
-import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Idea;
 import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.ui.Dictation;
 import com.msku.ceng.docaudio.ui.MindMapView;
 import com.msku.ceng.docaudio.util.Languages;
@@ -56,7 +56,7 @@ public class IdeaSheet extends BottomSheetDialogFragment {
     private static final String STATE_PARENT = "parent";
 
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
-    private long parentId;
+    private String parentId;
     private EditText input;
     private TextView counter;
     private View btnSave;
@@ -69,10 +69,10 @@ public class IdeaSheet extends BottomSheetDialogFragment {
     /** For a new idea, or for an existing one when it has an id. */
     public static IdeaSheet forIdea(Idea idea) {
         Bundle args = new Bundle();
-        args.putLong(ARG_ID, idea.id);
+        args.putString(ARG_ID, idea.id);
         args.putString(ARG_DOC_KEY, idea.docKey);
         args.putString(ARG_TEXT, idea.text);
-        args.putLong(ARG_PARENT, idea.parentId);
+        args.putString(ARG_PARENT, idea.parentId);
         args.putInt(ARG_START, idea.startOffset);
         args.putString(ARG_QUOTE, idea.quote);
         IdeaSheet sheet = new IdeaSheet();
@@ -102,7 +102,7 @@ public class IdeaSheet extends BottomSheetDialogFragment {
         View view = inflater.inflate(R.layout.sheet_idea, container, false);
         Bundle args = requireArguments();
         parentId = (savedInstanceState == null ? args : savedInstanceState)
-                .getLong(savedInstanceState == null ? ARG_PARENT : STATE_PARENT);
+                .getString(savedInstanceState == null ? ARG_PARENT : STATE_PARENT, Idea.BOOK);
 
         ((TextView) view.findViewById(R.id.ideaTitle)).setText(isNew() ? R.string.idea_new : R.string.idea_edit);
         String quote = args.getString(ARG_QUOTE);
@@ -138,7 +138,7 @@ public class IdeaSheet extends BottomSheetDialogFragment {
     }
 
     private boolean isNew() {
-        return requireArguments().getLong(ARG_ID) == 0;
+        return requireArguments().getString(ARG_ID) == null;
     }
 
     private void showLength() {
@@ -156,34 +156,35 @@ public class IdeaSheet extends BottomSheetDialogFragment {
     private void loadConnections(View group) {
         final Context app = requireContext().getApplicationContext();
         final String docKey = requireArguments().getString(ARG_DOC_KEY, "");
-        final long id = requireArguments().getLong(ARG_ID);
+        final String id = requireArguments().getString(ARG_ID);
         dbExecutor.execute(() -> {
-            List<MindMap.Branch> branches = MindMap.branches(AppDatabase.get(app).ideaDao().forDocument(docKey));
+            List<MindMap.Branch> branches = MindMap.branches(Store.get(app).ideas(docKey));
             if (getActivity() == null) return;
             requireActivity().runOnUiThread(() -> {
                 if (getView() == null) return;
                 for (MindMap.Branch branch : branches) {
                     // An idea that has others under it stays a main idea.
-                    if (branch.idea.id == id && !branch.children.isEmpty()) group.setVisibility(View.GONE);
+                    if (branch.idea.id.equals(id) && !branch.children.isEmpty()) group.setVisibility(View.GONE);
                 }
                 showConnections(branches, id);
             });
         });
     }
 
-    private void showConnections(List<MindMap.Branch> branches, long editedId) {
+    private void showConnections(List<MindMap.Branch> branches, @Nullable String editedId) {
         connectList.removeAllViews();
         addConnection(getString(R.string.idea_whole_book), Idea.BOOK, -1, branches, editedId);
         for (int i = 0; i < branches.size(); i++) {
             Idea idea = branches.get(i).idea;
-            if (idea.id != editedId) addConnection(idea.text, idea.id, i, branches, editedId);
+            if (!idea.id.equals(editedId)) addConnection(idea.text, idea.id, i, branches, editedId);
         }
     }
 
-    private void addConnection(String label, long id, int branch, List<MindMap.Branch> branches, long editedId) {
+    private void addConnection(String label, String id, int branch, List<MindMap.Branch> branches,
+                               @Nullable String editedId) {
         TextView chip = (TextView) getLayoutInflater().inflate(R.layout.item_connection, connectList, false);
         chip.setText(label);
-        boolean selected = id == parentId;
+        boolean selected = id.equals(parentId);
         chip.setSelected(selected);
         if (!selected) {
             chip.setBackgroundResource(R.drawable.bg_filter_unselected);
@@ -237,32 +238,22 @@ public class IdeaSheet extends BottomSheetDialogFragment {
         btnSave.setEnabled(false);
         Bundle args = requireArguments();
         Idea idea = new Idea();
-        idea.id = args.getLong(ARG_ID);
+        idea.id = args.getString(ARG_ID);
         idea.docKey = args.getString(ARG_DOC_KEY, "");
         idea.text = MindMap.oneLine(input.getText().toString());
         idea.parentId = parentId;
         idea.startOffset = args.getInt(ARG_START);
         idea.quote = args.getString(ARG_QUOTE);
-        final Context app = requireContext().getApplicationContext();
-        dbExecutor.execute(() -> {
-            if (idea.id == 0) {
-                AppDatabase.get(app).ideaDao().insert(idea);
-            } else {
-                AppDatabase.get(app).ideaDao().update(idea.id, idea.text, idea.parentId);
-            }
-            if (getActivity() == null) return;
-            requireActivity().runOnUiThread(() -> {
-                if (!isAdded()) return;
-                getParentFragmentManager().setFragmentResult(REQUEST, new Bundle());
-                dismissAllowingStateLoss();
-            });
-        });
+        if (isNew()) Store.get(requireContext()).addIdea(idea);
+        else Store.get(requireContext()).updateIdea(idea);
+        getParentFragmentManager().setFragmentResult(REQUEST, new Bundle());
+        dismissAllowingStateLoss();
     }
 
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putLong(STATE_PARENT, parentId);
+        outState.putString(STATE_PARENT, parentId);
     }
 
     @Override

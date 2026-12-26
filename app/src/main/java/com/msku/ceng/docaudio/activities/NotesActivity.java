@@ -17,8 +17,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.adapters.NoteListAdapter;
-import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.fragments.IdeaSheet;
 import com.msku.ceng.docaudio.ui.Messages;
 import com.msku.ceng.docaudio.ui.NoteDialogs;
@@ -104,7 +104,7 @@ public class NotesActivity extends AppCompatActivity implements NoteListAdapter.
 
     private void loadNotes() {
         dbExecutor.execute(() -> {
-            List<Note> notes = AppDatabase.get(this).noteDao().forDocument(docKey);
+            List<Note> notes = Store.get(this).notes(docKey);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 allNotes.clear();
@@ -178,14 +178,12 @@ public class NotesActivity extends AppCompatActivity implements NoteListAdapter.
 
     @Override
     public void onDelete(Note note) {
-        NoteDialogs.confirmDelete(this, note, () -> dbExecutor.execute(() -> {
-            AppDatabase.get(this).noteDao().delete(note);
-            runOnUiThread(() -> {
-                changed = true;
-                allNotes.remove(note);
-                refresh();
-            });
-        }));
+        NoteDialogs.confirmDelete(this, note, () -> {
+            Store.get(this).deleteNote(note);
+            changed = true;
+            allNotes.remove(note);
+            refresh();
+        });
     }
 
     @Override

@@ -1,19 +1,10 @@
 package com.msku.ceng.docaudio.data;
 
-import androidx.annotation.NonNull;
-import androidx.room.Entity;
-
 import java.util.List;
+import java.util.Objects;
 
 /** One entry of a book's contents. Saved when the book is opened, so its own screen can list them. */
-@Entity(tableName = "chapters", primaryKeys = {"docKey", "position"})
 public class Chapter {
-
-    @NonNull
-    public String docKey = "";
-
-    /** Place in the list, from 0. */
-    public int position;
 
     public String title;
 
@@ -32,5 +23,15 @@ public class Chapter {
             index = i;
         }
         return index;
+    }
+
+    static boolean sameList(List<Chapter> some, List<Chapter> others) {
+        if (some.size() != others.size()) return false;
+        for (int i = 0; i < some.size(); i++) {
+            Chapter one = some.get(i), other = others.get(i);
+            if (!Objects.equals(one.title, other.title) || one.startOffset != other.startOffset
+                    || one.sentenceIndex != other.sentenceIndex || one.page != other.page) return false;
+        }
+        return true;
     }
 }

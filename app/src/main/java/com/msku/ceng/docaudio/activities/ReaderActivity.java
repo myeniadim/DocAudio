@@ -3,7 +3,6 @@ package com.msku.ceng.docaudio.activities;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.text.Layout;
@@ -31,10 +30,12 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 import com.msku.ceng.docaudio.R;
-import com.msku.ceng.docaudio.data.AppDatabase;
+import com.msku.ceng.docaudio.data.Book;
+import com.msku.ceng.docaudio.data.BookFiles;
 import com.msku.ceng.docaudio.data.Chapter;
 import com.msku.ceng.docaudio.data.Idea;
 import com.msku.ceng.docaudio.data.Note;
+import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.fragments.AddNoteSheet;
 import com.msku.ceng.docaudio.fragments.ContentsSheet;
 import com.msku.ceng.docaudio.fragments.IdeaSheet;
@@ -50,6 +51,7 @@ import com.msku.ceng.docaudio.util.Languages;
 import com.msku.ceng.docaudio.util.ReadingSpeed;
 import com.msku.ceng.docaudio.util.ReadingVoice;
 import com.msku.ceng.docaudio.util.Sentences;
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -87,11 +89,10 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
 
     // Language the text is read in: the one chosen for this book, or a guess from the text. Null until known.
     private Locale readingLanguage;
-    private boolean isEnglishSample = false;
 
     // Extras the library and the Notes tab use to open the reader.
-    /** "tr" or "en": which built-in sample to show (used when no document is given). */
-    public static final String EXTRA_SAMPLE_LANGUAGE = "sampleLanguage";
+    /** The docKey of the book to show. */
+    public static final String EXTRA_DOC_KEY = "docKey";
     /** Character offset to jump to once the text is shown (from a note). */
     public static final String EXTRA_JUMP_OFFSET = "jumpOffset";
     /** Sentence index to continue from once the text is shown (from the library). */
@@ -106,7 +107,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private MaterialButton btnLanguage, btnSpeed;
     private SelectionToolbar selectionToolbar;
 
-    // Notes are stored per document; each sample text has its own key.
+    // See Book.docKey; the notes are stored under it.
     private String documentKey = "";
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
 
@@ -187,7 +188,6 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             intent.putExtra(NotesActivity.EXTRA_DOC_TITLE, txtDocTitle.getText().toString());
             notesLauncher.launch(intent);
         });
-        Uri documentUri = getIntent().getData();
         pendingOffset = getIntent().getIntExtra(EXTRA_JUMP_OFFSET, -1);
         openedFromNote = pendingOffset >= 0;
         pendingSentence = getIntent().getIntExtra(EXTRA_RESUME_SENTENCE, -1);
@@ -215,13 +215,12 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             if (isConnected()) reading.onVoiceChanged();
         });
 
-        if (documentUri != null) {
-            documentKey = documentUri.toString();
-            txtDocTitle.setText(Documents.displayName(this, documentUri, getString(R.string.reader_sample_title)));
-            loadDocument(documentUri);
+        documentKey = getIntent().getStringExtra(EXTRA_DOC_KEY);
+        if (documentKey == null) documentKey = Book.SAMPLE_TURKISH;
+        if (!Book.isSample(documentKey)) {
+            loadDocument();
         } else {
-            isEnglishSample = "en".equals(getIntent().getStringExtra(EXTRA_SAMPLE_LANGUAGE));
-            documentKey = isEnglishSample ? "sample-en" : "sample-tr";
+            boolean isEnglishSample = Book.SAMPLE_ENGLISH.equals(documentKey);
             txtDocTitle.setText(isEnglishSample ? R.string.library_sample_english : R.string.library_sample_turkish);
             setText(getString(isEnglishSample ? R.string.reader_sample_english : R.string.reader_sample_turkish),
                     Collections.emptyList());
@@ -313,10 +312,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             text.removeSpan(span);
             removed.add(noteSpans.remove(span));
         }
-        dbExecutor.execute(() -> {
-            for (Note note : removed) AppDatabase.get(this).noteDao().delete(note);
-            runOnUiThread(() -> showMessage(R.string.highlight_removed));
-        });
+        for (Note note : removed) Store.get(this).deleteNote(note);
+        showMessage(R.string.highlight_removed);
     }
 
     @Override
@@ -325,13 +322,9 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     }
 
     private void saveNote(Note note) {
-        dbExecutor.execute(() -> {
-            note.id = AppDatabase.get(this).noteDao().insert(note);
-            runOnUiThread(() -> {
-                applyNote(note);
-                showMessage(R.string.note_saved);
-            });
-        });
+        Store.get(this).addNote(note);
+        applyNote(note);
+        showMessage(R.string.note_saved);
     }
 
     // Back from the notes list: redraw the marks (notes may have been deleted) and jump to a chosen note.
@@ -366,7 +359,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private void loadNotes() {
         final String key = currentDocumentKey();
         dbExecutor.execute(() -> {
-            List<Note> notes = AppDatabase.get(this).noteDao().forDocument(key);
+            List<Note> notes = Store.get(this).notes(key);
             runOnUiThread(() -> {
                 if (isDestroyed() || !key.equals(currentDocumentKey())) return;
                 for (Note note : notes) applyNote(note);
@@ -396,7 +389,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     // The language chosen for this book, otherwise a guess from the text, otherwise the user's own.
     private void loadLanguage(String text) {
         dbExecutor.execute(() -> {
-            String saved = AppDatabase.get(this).bookDao().language(documentKey);
+            Book book = Store.get(this).book(documentKey);
+            String saved = book == null ? null : book.language;
             Locale guess = saved != null ? Locale.forLanguageTag(saved) : Languages.detect(this, text);
             Locale language = guess != null ? guess : Languages.forNotes(this);
             Languages.add(this, language);
@@ -425,7 +419,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private void onLanguageChosen(String tag) {
         pauseReading();
         setReadingLanguage(Locale.forLanguageTag(tag));
-        dbExecutor.execute(() -> AppDatabase.get(this).bookDao().setLanguage(documentKey, tag));
+        Store.get(this).setLanguage(documentKey, tag);
     }
 
     // Reading goes on until a chapter is chosen.
@@ -559,12 +553,19 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         else onSentenceChanged(index);
     }
 
-    private void loadDocument(Uri uri) {
+    private void loadDocument() {
         txtStatusInfo.setText(R.string.reader_loading);
         loader.execute(() -> {
+            Book book = Store.get(this).book(documentKey);
+            if (book != null) runOnUiThread(() -> txtDocTitle.setText(book.title));
+            File file = BookFiles.find(this, documentKey);
+            if (book == null || file == null) {
+                runOnUiThread(() -> showLoadError(R.string.reader_file_missing));
+                return;
+            }
             DocumentText document;
             try {
-                document = Documents.read(this, uri);
+                document = Documents.read(this, file, book.kind);
             } catch (Epub.ProtectedException e) {
                 runOnUiThread(() -> showLoadError(R.string.reader_protected));
                 return;
@@ -587,7 +588,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     // For the book's own screen, which does not open the document itself.
     private void saveChapters() {
         final List<Chapter> found = chapters;
-        dbExecutor.execute(() -> AppDatabase.get(this).chapterDao().replace(documentKey, found));
+        dbExecutor.execute(() -> Store.get(this).setChapters(documentKey, found));
     }
 
     private void showLoadError(int messageRes) {
@@ -649,7 +650,6 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private void setText(String text, List<Chapter> chapters) {
         fullPageText = text;
         this.chapters = chapters;
-        for (Chapter chapter : chapters) chapter.docKey = documentKey;
         findViewById(R.id.btnContents).setVisibility(chapters.isEmpty() ? View.GONE : View.VISIBLE);
         currentSentenceIndex = 0;
         splitSentences(text);
@@ -688,11 +688,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     // Remembers where the reader stopped, so the library can offer to continue.
     private void saveProgress() {
         if (sentenceList.isEmpty()) return;
-        final String key = currentDocumentKey();
-        final int index = currentSentenceIndex;
-        final int count = sentenceList.size();
-        dbExecutor.execute(() -> AppDatabase.get(this).bookDao()
-                .saveProgress(key, index, count, System.currentTimeMillis()));
+        Store.get(this).saveProgress(documentKey, currentSentenceIndex, sentenceList.size());
     }
 
     // Tapping a sentence starts reading from it. This is a gesture, not a link, so a long press

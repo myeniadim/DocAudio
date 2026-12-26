@@ -36,7 +36,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Guest card -->
+            <!-- The account -->
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -53,12 +53,12 @@
                     android:padding="16dp">
 
                     <TextView
+                        android:id="@+id/profileInitial"
                         android:layout_width="52dp"
                         android:layout_height="52dp"
                         android:background="@drawable/bg_avatar"
                         android:fontFamily="@font/fraunces_family"
                         android:gravity="center"
-                        android:text="@string/profile_initial"
                         android:textColor="@color/text_primary"
                         android:textSize="22sp"
                         android:textStyle="bold" />
@@ -71,18 +71,28 @@
                         android:orientation="vertical">
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:id="@+id/profileName"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/profile_guest"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:textColor="@color/text_primary"
                             android:textSize="17sp"
                             android:textStyle="bold" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:id="@+id/profileEmail"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/profile_guest_sub"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/profileSaveState"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
                             android:textSize="12sp" />
                     </LinearLayout>
                 </LinearLayout>
@@ -218,24 +228,21 @@
 
                     <ImageView style="@style/DocAudio.SettingChevron" />
                 </LinearLayout>
-
-                <View style="@style/DocAudio.SettingDivider" />
-
-                <LinearLayout
-                    style="@style/DocAudio.SettingRow"
-                    android:tag="setting">
-
-                    <TextView
-                        style="@style/DocAudio.SettingLabel"
-                        android:text="@string/setting_account" />
-
-                    <TextView
-                        style="@style/DocAudio.SettingValue"
-                        android:text="@string/setting_account_value" />
-
-                    <ImageView style="@style/DocAudio.SettingChevron" />
-                </LinearLayout>
             </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_offset_shadow_small">
+
+                <TextView
+                    android:id="@+id/btnSignOut"
+                    style="@style/DocAudio.Button"
+                    android:layout_marginEnd="3dp"
+                    android:layout_marginBottom="3dp"
+                    android:text="@string/sign_out" />
+            </FrameLayout>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

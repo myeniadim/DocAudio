@@ -13,7 +13,7 @@ import java.util.List;
 
 public class MindMapTest {
 
-    private static Idea idea(long id, long parentId, String text) {
+    private static Idea idea(String id, String parentId, String text) {
         Idea idea = new Idea();
         idea.id = id;
         idea.parentId = parentId;
@@ -24,8 +24,8 @@ public class MindMapTest {
     @Test
     public void putsIdeasUnderTheirMainIdea() {
         // Idea 1 was moved under 2, which was added later.
-        List<MindMap.Branch> branches = MindMap.branches(Arrays.asList(idea(1, 2, "letters"),
-                idea(2, Idea.BOOK, "mother"), idea(3, Idea.BOOK, "house"), idea(4, 2, "silence")));
+        List<MindMap.Branch> branches = MindMap.branches(Arrays.asList(idea("1", "2", "letters"),
+                idea("2", Idea.BOOK, "mother"), idea("3", Idea.BOOK, "house"), idea("4", "2", "silence")));
 
         assertEquals(2, branches.size());
         assertEquals("mother", branches.get(0).idea.text);

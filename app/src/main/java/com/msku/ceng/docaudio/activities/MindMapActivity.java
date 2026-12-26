@@ -13,8 +13,8 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.msku.ceng.docaudio.R;
-import com.msku.ceng.docaudio.data.AppDatabase;
 import com.msku.ceng.docaudio.data.Idea;
+import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.fragments.IdeaSheet;
 import com.msku.ceng.docaudio.ui.MindMapView;
 import com.msku.ceng.docaudio.ui.NoteDialogs;
@@ -63,7 +63,7 @@ public class MindMapActivity extends AppCompatActivity {
 
     private void load() {
         dbExecutor.execute(() -> {
-            List<Idea> ideas = AppDatabase.get(this).ideaDao().forDocument(docKey);
+            List<Idea> ideas = Store.get(this).ideas(docKey);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 List<MindMap.Branch> branches = MindMap.branches(ideas);
@@ -73,7 +73,7 @@ public class MindMapActivity extends AppCompatActivity {
         });
     }
 
-    private void addIdea(long parentId) {
+    private void addIdea(String parentId) {
         Idea idea = new Idea();
         idea.docKey = docKey;
         idea.parentId = parentId;
@@ -102,7 +102,7 @@ public class MindMapActivity extends AppCompatActivity {
             IdeaSheet.forIdea(idea).showOnce(getSupportFragmentManager());
         });
         View addUnder = dialog.findViewById(R.id.actionAddUnder);
-        addUnder.setVisibility(idea.parentId == Idea.BOOK ? View.VISIBLE : View.GONE);
+        addUnder.setVisibility(idea.parentId.equals(Idea.BOOK) ? View.VISIBLE : View.GONE);
         addUnder.setOnClickListener(v -> {
             dialog.dismiss();
             addIdea(idea.id);
@@ -111,7 +111,7 @@ public class MindMapActivity extends AppCompatActivity {
             dialog.dismiss();
             int under = 0;
             for (MindMap.Branch branch : branches) {
-                if (branch.idea.id == idea.id) under = branch.children.size();
+                if (branch.idea.id.equals(idea.id)) under = branch.children.size();
             }
             NoteDialogs.confirmDeleteIdea(this, idea, under, () -> delete(idea));
         });
@@ -126,7 +126,7 @@ public class MindMapActivity extends AppCompatActivity {
     }
 
     private void delete(Idea idea) {
-        dbExecutor.execute(() -> AppDatabase.get(this).ideaDao().deleteWithChildren(idea.id));
+        dbExecutor.execute(() -> Store.get(this).deleteIdea(idea.id));
         load();
     }
 
