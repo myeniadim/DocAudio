@@ -17,6 +17,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.List;
 
 /** Small helpers for documents picked by the user. */
 public final class Documents {
@@ -26,6 +27,11 @@ public final class Documents {
     public static final String MIME_TXT = "text/plain";
     /** Everything the app can read. */
     public static final String[] MIME_TYPES = {MIME_PDF, MIME_EPUB, MIME_TXT};
+
+    /** Told about every page of a scanned PDF before its text is recognized. */
+    public interface OcrProgress {
+        void onPage(int page, int pageCount);
+    }
 
     private Documents() { }
 
@@ -58,14 +64,25 @@ public final class Documents {
         return Book.KIND_EPUB.equals(kind) ? MIME_EPUB : MIME_TXT;
     }
 
-    /** Reads the text of the document and its chapters. Slow, so not for the main thread. */
-    public static DocumentText read(Context context, File file, String kind) throws IOException {
+    /**
+     * Reads the text of the document and its chapters. Slow, so not for the main thread. A PDF without any
+     * text is a scan; its text is recognized, and interrupting the thread stops that.
+     *
+     * @param recognized where the recognized text of a scan is kept
+     */
+    public static DocumentText read(Context context, File file, String kind, File recognized,
+                                    OcrProgress progress) throws IOException {
         try (InputStream in = new FileInputStream(file)) {
             if (Book.KIND_EPUB.equals(kind)) return Epub.read(in);
             if (Book.KIND_PDF.equals(kind)) {
                 PDFBoxResourceLoader.init(context.getApplicationContext());
                 try (PDDocument document = PDDocument.load(in)) {
-                    return PdfText.read(document);
+                    DocumentText text = PdfText.read(document);
+                    if (!text.text.isEmpty()) return text;
+                    List<String> pages = Ocr.readPages(file, recognized, progress);
+                    int[] pageStarts = new int[Math.max(pages.size(), document.getNumberOfPages()) + 1];
+                    String raw = OcrText.joinPages(pages, pageStarts);
+                    return PdfText.withChapters(document, raw, pageStarts);
                 }
             }
             StringBuilder text = new StringBuilder();

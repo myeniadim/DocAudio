@@ -35,7 +35,11 @@ final class PdfText {
         stripper.writeText(document, out);
         String raw = out.toString();
         pageStarts[pageStarts.length - 1] = raw.length();
+        return withChapters(document, raw, pageStarts);
+    }
 
+    /** @param pageStarts where each page starts in the raw text, and the end of the text after the last one */
+    static DocumentText withChapters(PDDocument document, String raw, int[] pageStarts) {
         List<Chapter> chapters = new ArrayList<>();
         try {
             PDDocumentOutline outline = document.getDocumentCatalog().getDocumentOutline();

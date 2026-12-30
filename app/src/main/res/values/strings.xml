@@ -7,7 +7,8 @@
     <string name="reader_tts_error">Speech failed. Make sure a %1$s text-to-speech voice is installed.</string>
     <string name="reader_load_failed">Could not read this document</string>
     <string name="reader_file_missing">The file of this book is not on this phone. Open the book in your library to get it.</string>
-    <string name="reader_empty_document">No readable text found. Scanned PDFs are not supported yet.</string>
+    <string name="reader_empty_document">No readable text found in this document.</string>
+    <string name="reader_recognizing">Scanned document: reading page %1$d of %2$d…</string>
     <string name="reader_protected">This book is locked (DRM) and can’t be read.</string>
     <string name="reader_overline">NOW READING</string>
     <string name="reader_overline_chapter">CHAPTER %1$d</string>

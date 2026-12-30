@@ -53,6 +53,7 @@ import com.msku.ceng.docaudio.util.ReadingVoice;
 import com.msku.ceng.docaudio.util.Sentences;
 import java.io.File;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -565,7 +566,12 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             }
             DocumentText document;
             try {
-                document = Documents.read(this, file, book.kind);
+                document = Documents.read(this, file, book.kind,
+                        BookFiles.recognizedText(this, documentKey),
+                        (page, count) -> runOnUiThread(() -> showRecognizing(page, count)));
+            } catch (InterruptedIOException e) {
+                // The reader was closed while a scan was being recognized.
+                return;
             } catch (Epub.ProtectedException e) {
                 runOnUiThread(() -> showLoadError(R.string.reader_protected));
                 return;
@@ -575,6 +581,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             }
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
+                txtStatusInfo.setKeepScreenOn(false);
                 if (document.text.isEmpty()) {
                     showLoadError(R.string.reader_empty_document);
                 } else {
@@ -583,6 +590,12 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
                 }
             });
         });
+    }
+
+    // Recognizing a scan can take minutes, so the screen stays on.
+    private void showRecognizing(int page, int count) {
+        txtStatusInfo.setKeepScreenOn(true);
+        txtStatusInfo.setText(getString(R.string.reader_recognizing, page, count));
     }
 
     // For the book's own screen, which does not open the document itself.
@@ -594,6 +607,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private void showLoadError(int messageRes) {
         playWhenConnected = false;
         showPlaying(false);
+        txtStatusInfo.setKeepScreenOn(false);
         txtStatusInfo.setText(messageRes);
         Toast.makeText(this, messageRes, Toast.LENGTH_LONG).show();
     }

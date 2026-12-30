@@ -88,6 +88,12 @@ public final class BookFiles {
     public static void delete(Context context, String docKey) {
         File file = find(context, docKey);
         if (file != null) file.delete();
+        recognizedText(context, docKey).delete();
+    }
+
+    /** Where the text recognized in a scanned book is kept. */
+    public static File recognizedText(Context context, String docKey) {
+        return new File(folder(context), docKey + ".ocr");
     }
 
     public static void deleteAll(Context context) {
