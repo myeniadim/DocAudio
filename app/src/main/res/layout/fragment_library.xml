@@ -66,6 +66,8 @@
         android:layout_height="2dp"
         android:background="@color/border_default" />
 
+    <include layout="@layout/view_search_field" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/libraryList"
         android:layout_width="match_parent"

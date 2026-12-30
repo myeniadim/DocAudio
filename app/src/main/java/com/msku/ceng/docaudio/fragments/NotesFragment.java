@@ -22,7 +22,9 @@ import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.ui.Messages;
 import com.msku.ceng.docaudio.ui.NoteDialogs;
+import com.msku.ceng.docaudio.ui.SearchField;
 import com.msku.ceng.docaudio.util.ReaderLauncher;
+import com.msku.ceng.docaudio.util.SearchQuery;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,6 +42,7 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
     private final Runnable reload = this::load;
     private final List<Note> allNotes = new ArrayList<>();
     private String filter = FILTER_ALL;
+    private SearchQuery query = new SearchQuery("");
 
     private TextView notesEmpty;
     private TextView filterAll, filterText, filterWord, filterQuestion;
@@ -60,8 +63,10 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
         filterText.setOnClickListener(v -> setFilter(Note.TYPE_TEXT));
         filterWord.setOnClickListener(v -> setFilter(Note.TYPE_WORD));
         filterQuestion.setOnClickListener(v -> setFilter(Note.TYPE_QUESTION));
-        view.findViewById(R.id.btnNotesSearch).setOnClickListener(v ->
-                Messages.show(view, R.string.search_soon, requireActivity().findViewById(R.id.bottomNav)));
+        new SearchField(this, view, R.id.btnNotesSearch, R.string.search_notes_hint, typed -> {
+            query = typed;
+            refresh();
+        });
         getChildFragmentManager().setFragmentResultListener(IdeaSheet.REQUEST, getViewLifecycleOwner(), (request, result) ->
                 Messages.show(view, R.string.idea_added, requireActivity().findViewById(R.id.bottomNav)));
 
@@ -111,19 +116,30 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
         refresh();
     }
 
-    private int countOf(String type) {
-        int count = 0;
+    // The notes the search finds: in the note itself, its sentence or the title of its document.
+    private List<Note> foundNotes() {
+        if (query.isEmpty()) return allNotes;
+        List<Note> found = new ArrayList<>();
         for (Note note : allNotes) {
+            if (query.matches(note.title, note.body, note.sentence, titleOf(note))) found.add(note);
+        }
+        return found;
+    }
+
+    private static int countOf(List<Note> notes, String type) {
+        int count = 0;
+        for (Note note : notes) {
             if (type.equals(note.type)) count++;
         }
         return count;
     }
 
     private void refresh() {
-        filterAll.setText(getString(R.string.notes_filter_all, allNotes.size()));
-        filterText.setText(getString(R.string.notes_filter_text, countOf(Note.TYPE_TEXT)));
-        filterWord.setText(getString(R.string.notes_filter_word, countOf(Note.TYPE_WORD)));
-        filterQuestion.setText(getString(R.string.notes_filter_question, countOf(Note.TYPE_QUESTION)));
+        List<Note> notes = foundNotes();
+        filterAll.setText(getString(R.string.notes_filter_all, notes.size()));
+        filterText.setText(getString(R.string.notes_filter_text, countOf(notes, Note.TYPE_TEXT)));
+        filterWord.setText(getString(R.string.notes_filter_word, countOf(notes, Note.TYPE_WORD)));
+        filterQuestion.setText(getString(R.string.notes_filter_question, countOf(notes, Note.TYPE_QUESTION)));
         styleFilter(filterAll, FILTER_ALL);
         styleFilter(filterText, Note.TYPE_TEXT);
         styleFilter(filterWord, Note.TYPE_WORD);
@@ -131,7 +147,7 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
 
         // One heading per document, followed by its notes that pass the filter.
         Map<String, List<Note>> byDocument = new LinkedHashMap<>();
-        for (Note note : allNotes) {
+        for (Note note : notes) {
             if (!FILTER_ALL.equals(filter) && !filter.equals(note.type)) continue;
             List<Note> group = byDocument.get(note.docKey);
             if (group == null) {
@@ -146,6 +162,7 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
             shown.addAll(group);
         }
         adapter.setItems(shown);
+        notesEmpty.setText(query.isEmpty() ? R.string.notes_tab_empty : R.string.search_notes_none);
         notesEmpty.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
