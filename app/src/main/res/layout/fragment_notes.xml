@@ -45,6 +45,8 @@
         android:layout_height="2dp"
         android:background="@color/border_default" />
 
+    <include layout="@layout/view_search_field" />
+
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

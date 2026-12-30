@@ -28,8 +28,10 @@ import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.ui.BookCovers;
 import com.msku.ceng.docaudio.ui.DrivePermission;
 import com.msku.ceng.docaudio.ui.Messages;
+import com.msku.ceng.docaudio.ui.SearchField;
 import com.msku.ceng.docaudio.util.Documents;
 import com.msku.ceng.docaudio.util.ReaderLauncher;
+import com.msku.ceng.docaudio.util.SearchQuery;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -61,6 +63,9 @@ public class LibraryFragment extends Fragment {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     /** Something was changed on another phone, or has just come in from the cloud. */
     private final Runnable reload = this::load;
+    private final List<Book> allBooks = new ArrayList<>();
+    private SearchQuery query = new SearchQuery("");
+    /** What the list shows. */
     private final List<Object> items = new ArrayList<>();
     private final Map<String, Integer> noteCounts = new HashMap<>();
     private LibraryAdapter adapter;
@@ -76,8 +81,10 @@ public class LibraryFragment extends Fragment {
         View view = inflater.inflate(R.layout.fragment_library, container, false);
 
         view.findViewById(R.id.btnLibraryAdd).setOnClickListener(v -> documentPicker.launch(Documents.MIME_TYPES));
-        view.findViewById(R.id.btnLibrarySearch).setOnClickListener(v ->
-                Messages.show(view, R.string.search_soon, requireActivity().findViewById(R.id.bottomNav)));
+        new SearchField(this, view, R.id.btnLibrarySearch, R.string.search_books_hint, typed -> {
+            query = typed;
+            refresh();
+        });
 
         RecyclerView list = view.findViewById(R.id.libraryList);
         GridLayoutManager layoutManager = new GridLayoutManager(requireContext(), 2);
@@ -125,23 +132,39 @@ public class LibraryFragment extends Fragment {
                 if (!isAdded()) return;
                 noteCounts.clear();
                 noteCounts.putAll(counts);
-                show(books);
+                allBooks.clear();
+                allBooks.addAll(books);
+                refresh();
             });
         });
     }
 
-    private void show(List<Book> books) {
+    private void refresh() {
         items.clear();
-        for (Book book : books) {
+        if (query.isEmpty()) addAllBooks();
+        else addFoundBooks();
+        adapter.notifyDataSetChanged();
+    }
+
+    private void addFoundBooks() {
+        List<Book> found = new ArrayList<>();
+        for (Book book : allBooks) {
+            if (query.matches(book.title)) found.add(book);
+        }
+        items.add(getString(R.string.search_books_found, found.size()));
+        items.addAll(found);
+    }
+
+    private void addAllBooks() {
+        for (Book book : allBooks) {
             if (book.lastOpenedAt > 0 && book.hasProgress()) {
                 items.add(new ContinueItem(book));
                 break;
             }
         }
-        items.add(getString(R.string.library_your_books, books.size()));
+        items.add(getString(R.string.library_your_books, allBooks.size()));
         items.add(new AddItem());
-        items.addAll(books);
-        adapter.notifyDataSetChanged();
+        items.addAll(allBooks);
     }
 
     private void onDocumentPicked(@Nullable Uri uri) {

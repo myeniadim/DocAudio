@@ -91,7 +91,11 @@
     <string name="tab_practice">Practice</string>
     <string name="tab_profile">Profile</string>
     <string name="search">Search</string>
-    <string name="search_soon">Search is coming soon.</string>
+    <string name="search_close">Close search</string>
+    <string name="search_books_hint">Search your books</string>
+    <string name="search_books_found">Books found · %1$d</string>
+    <string name="search_notes_hint">Search your notes</string>
+    <string name="search_notes_none">No notes found.</string>
     <string name="library_add_document">Add document</string>
     <string name="library_add_title">PDF, EPUB or TXT</string>
     <string name="library_add_subtitle">Read it aloud</string>
