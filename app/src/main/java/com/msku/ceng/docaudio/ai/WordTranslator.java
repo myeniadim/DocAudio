@@ -22,7 +22,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Asks an AI model (Cerebras, OpenAI compatible API) for the meaning of a word in the user's language, using the
+ * Asks an AI model (Gemini, through its OpenAI compatible API) for the meaning of a word in the user's language, using the
  * sentence the word sits in and the sentences around it as context.
  */
 public final class WordTranslator {
@@ -37,7 +37,7 @@ public final class WordTranslator {
         void onError(Error error);
     }
 
-    private static final String ENDPOINT = "https://api.cerebras.ai/v1/chat/completions";
+    private static final String ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
     private static final String SYSTEM_PROMPT = "You translate one word into %1$s, as it is used in its "
             + "sentence. Answer with the %1$s translation only: one to three short options separated by "
             + "commas, no explanation. If the word is already %1$s, give a short %1$s meaning instead.";
@@ -50,7 +50,7 @@ public final class WordTranslator {
     private WordTranslator() { }
 
     public static boolean isConfigured() {
-        return !BuildConfig.CEREBRAS_API_KEY.isEmpty();
+        return !BuildConfig.GEMINI_API_KEY.isEmpty();
     }
 
     /** @param language English name of the language to translate into, for example "Turkish" */
@@ -93,10 +93,11 @@ public final class WordTranslator {
         prompt.append(language).append(" translation of the word as used here:");
 
         JSONObject body = new JSONObject();
-        body.put("model", BuildConfig.CEREBRAS_MODEL);
+        body.put("model", BuildConfig.GEMINI_MODEL);
         body.put("temperature", 0.2);
-        body.put("max_tokens", 60);
-        body.put("reasoning_effort", "none");
+        // Leaves room for thinking, which Gemini may count as part of the answer.
+        body.put("max_tokens", 500);
+        body.put("reasoning_effort", "minimal");
         body.put("messages", new JSONArray()
                 .put(new JSONObject().put("role", "system").put("content", String.format(SYSTEM_PROMPT, language)))
                 .put(new JSONObject().put("role", "user").put("content", prompt.toString())));
@@ -105,7 +106,7 @@ public final class WordTranslator {
         try {
             response = post(body.toString());
         } catch (BadRequestException e) {
-            // Some models do not accept reasoning_effort; try again without it.
+            // Some models do not accept this reasoning_effort; try again without it.
             body.remove("reasoning_effort");
             response = post(body.toString());
         }
@@ -124,7 +125,7 @@ public final class WordTranslator {
             connection.setReadTimeout(30000);
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json");
-            connection.setRequestProperty("Authorization", "Bearer " + BuildConfig.CEREBRAS_API_KEY);
+            connection.setRequestProperty("Authorization", "Bearer " + BuildConfig.GEMINI_API_KEY);
             try (OutputStream out = connection.getOutputStream()) {
                 out.write(json.getBytes(StandardCharsets.UTF_8));
             }

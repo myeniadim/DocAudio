@@ -71,7 +71,7 @@
     <string name="sheet_translating_hint">Reading the sentence…</string>
     <string name="ai_note">Suggested from this sentence and the ones before and after it. AI can be wrong, so check it.</string>
     <string name="ai_undo">Undo</string>
-    <string name="ai_no_key">No AI key set. Add CEREBRAS_API_KEY to local.properties and rebuild.</string>
+    <string name="ai_no_key">No AI key set. Add GEMINI_API_KEY to local.properties and rebuild.</string>
     <string name="ai_failed">Could not get a translation. Check your connection and try again.</string>
     <string name="ai_consent_title">Use AI for word meanings?</string>
     <string name="ai_consent_message">To translate a word, DocAudio sends that sentence and the ones before and after it to an online AI service. Nothing else leaves your phone.</string>

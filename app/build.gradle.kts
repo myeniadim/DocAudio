@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
-// The AI key and model live in local.properties (not in git): CEREBRAS_API_KEY and CEREBRAS_MODEL.
+// The AI key and model live in local.properties (not in git): GEMINI_API_KEY and GEMINI_MODEL.
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
@@ -30,10 +30,10 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "CEREBRAS_API_KEY",
-            buildConfigString(localProperties.getProperty("CEREBRAS_API_KEY", "")))
-        buildConfigField("String", "CEREBRAS_MODEL",
-            buildConfigString(localProperties.getProperty("CEREBRAS_MODEL", "qwen-3.8-27b")))
+        buildConfigField("String", "GEMINI_API_KEY",
+            buildConfigString(localProperties.getProperty("GEMINI_API_KEY", "")))
+        buildConfigField("String", "GEMINI_MODEL",
+            buildConfigString(localProperties.getProperty("GEMINI_MODEL", "gemini-3.5-flash-lite")))
     }
 
     buildFeatures {
