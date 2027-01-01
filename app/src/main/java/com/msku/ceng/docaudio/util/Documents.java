@@ -9,13 +9,11 @@ import android.provider.OpenableColumns;
 import com.msku.ceng.docaudio.data.Book;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Collections;
 import java.util.List;
 
@@ -85,14 +83,7 @@ public final class Documents {
                     return PdfText.withChapters(document, raw, pageStarts);
                 }
             }
-            StringBuilder text = new StringBuilder();
-            BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-            char[] buffer = new char[8192];
-            int read;
-            while ((read = reader.read(buffer)) != -1) {
-                text.append(buffer, 0, read);
-            }
-            return DocumentText.of(text.toString(), Collections.emptyList());
+            return DocumentText.of(TextDecoder.decode(Files.readAllBytes(file.toPath())), Collections.emptyList());
         }
     }
 

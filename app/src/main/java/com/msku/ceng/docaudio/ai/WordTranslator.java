@@ -110,9 +110,10 @@ public final class WordTranslator {
             body.remove("reasoning_effort");
             response = post(body.toString());
         }
-        String content = new JSONObject(response).getJSONArray("choices").getJSONObject(0)
-                .getJSONObject("message").getString("content");
-        return clean(content);
+        JSONObject message = new JSONObject(response).getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+        String translation = message.isNull("content") ? "" : clean(message.getString("content"));
+        if (translation.isEmpty()) throw new JSONException("Empty answer");
+        return translation;
     }
 
     private static class BadRequestException extends IOException { }

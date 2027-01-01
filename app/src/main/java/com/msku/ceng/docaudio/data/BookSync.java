@@ -78,7 +78,14 @@ public final class BookSync {
     private static final Set<String> failed = ConcurrentHashMap.newKeySet();
     private static final Set<String> missing = ConcurrentHashMap.newKeySet();
 
+    // Goes up when the user signs out. Work that was started before belongs to nobody any more.
+    private static volatile int session;
+
     private BookSync() { }
+
+    private static boolean isOver(int startedIn) {
+        return startedIn != session || FirebaseAuth.getInstance().getCurrentUser() == null;
+    }
 
     /** Calls the observer on the main thread when the state of a book or the progress of a download changes. */
     public static void observe(Runnable observer) {
@@ -161,6 +168,7 @@ public final class BookSync {
     /** Uploads the books that are only on this phone, and deletes the files of removed books. */
     public static void sync(Context context) {
         final Context app = context.getApplicationContext();
+        final int startedIn = session;
         uploads.execute(() -> {
             DriveFiles drive = null;
             List<Book> waiting = new ArrayList<>();
@@ -172,10 +180,14 @@ public final class BookSync {
                 changed();
                 drive = connect(app);
                 for (String id : toDelete) {
+                    if (isOver(startedIn)) return;
                     drive.delete(id);
                     setToDelete(app, id, false);
                 }
-                for (Book book : waiting) upload(app, drive, book);
+                for (Book book : waiting) {
+                    if (isOver(startedIn)) return;
+                    upload(app, drive, book, startedIn);
+                }
             } catch (IOException | RuntimeException e) {
                 onProblem(app, drive, e);
             } finally {
@@ -185,13 +197,16 @@ public final class BookSync {
         });
     }
 
-    private static void upload(Context app, DriveFiles drive, Book book) throws IOException {
+    private static void upload(Context app, DriveFiles drive, Book book, int startedIn) throws IOException {
         File file = BookFiles.find(app, book.docKey);
         if (file == null) return;
         String id = drive.upload(file, book.docKey, book.title + "." + book.kind.toLowerCase(Locale.ROOT),
                 Documents.mimeTypeOf(book.kind));
+        boolean removed = Store.get(app).book(book.docKey) == null;
+        // After signing out no book is found any more. The file in Drive has to stay then.
+        if (isOver(startedIn)) return;
         // The user may have removed the book in the meantime.
-        if (Store.get(app).book(book.docKey) == null) drive.delete(id);
+        if (removed) drive.delete(id);
         else Store.get(app).setDriveId(book.docKey, id);
     }
 
@@ -232,6 +247,7 @@ public final class BookSync {
     public static void download(Context context, Book book) {
         final Context app = context.getApplicationContext();
         final String docKey = book.docKey;
+        final int startedIn = session;
         if (downloading.putIfAbsent(docKey, 0) != null) return;
         failed.remove(docKey);
         missing.remove(docKey);
@@ -246,11 +262,17 @@ public final class BookSync {
                     return;
                 }
                 drive.download(id, (in, length) -> BookFiles.save(app, docKey, book.kind, in, bytes -> {
+                    if (isOver(startedIn)) throw new IllegalStateException("Signed out");
                     int percent = length <= 0 ? 0 : (int) (bytes * 100 / length);
                     if (!Integer.valueOf(percent).equals(downloading.put(docKey, percent))) changed();
                 }));
+                if (isOver(startedIn)) {
+                    BookFiles.delete(app, docKey);
+                    return;
+                }
                 if (book.driveId == null) Store.get(app).setDriveId(docKey, id);
             } catch (IOException | RuntimeException e) {
+                if (isOver(startedIn)) return;
                 onProblem(app, drive, e);
                 boolean gone = e instanceof BookFiles.OtherFileException || e instanceof DriveFiles.HttpException
                         && ((DriveFiles.HttpException) e).code == HttpURLConnection.HTTP_NOT_FOUND;
@@ -266,6 +288,7 @@ public final class BookSync {
 
     /** Forgets everything about the user who signs out, and removes their books from the phone. */
     public static void reset(Context context) {
+        session++;
         prefs(context).edit().clear().apply();
         failed.clear();
         missing.clear();

@@ -168,6 +168,15 @@ public final class Store {
         values.put("sentenceIndex", sentenceIndex);
         values.put("sentenceCount", sentenceCount);
         values.put("lastOpenedAt", System.currentTimeMillis());
+        // A finished book is back at its first sentence. It is only being read again once it moves on.
+        if (sentenceIndex > 0) values.put("finished", false);
+        updateBook(docKey, values);
+    }
+
+    /** The book was read to the end. */
+    public void setFinished(String docKey) {
+        Map<String, Object> values = new HashMap<>();
+        values.put("finished", true);
         updateBook(docKey, values);
     }
 

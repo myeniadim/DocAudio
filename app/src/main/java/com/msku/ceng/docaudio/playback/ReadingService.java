@@ -476,6 +476,7 @@ public class ReadingService extends Service {
         index = 0;
         wordStart = 0;
         pause();
+        Store.get(this).setFinished(docKey);
         leaveForeground();
         if (listener != null) listener.onFinished();
     }

@@ -167,12 +167,12 @@ public class SelectionToolbar extends ActionMode.Callback2 {
 
         int[] textLocation = new int[2];
         textView.getLocationOnScreen(textLocation);
-        content.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        int width = content.getMeasuredWidth();
-        int height = content.getMeasuredHeight();
-
         DisplayMetrics metrics = textView.getResources().getDisplayMetrics();
         int margin = (int) (8 * metrics.density);
+        content.measure(View.MeasureSpec.makeMeasureSpec(metrics.widthPixels - 2 * margin, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.UNSPECIFIED);
+        int width = content.getMeasuredWidth();
+        int height = content.getMeasuredHeight();
         int x = (int) (textLocation[0] + (Math.min(left, right) + Math.max(left, right)) / 2f - width / 2f);
         x = Math.max(margin, Math.min(x, metrics.widthPixels - width - margin));
 
@@ -185,8 +185,10 @@ public class SelectionToolbar extends ActionMode.Callback2 {
         }
 
         if (popup.isShowing()) {
-            popup.update(x, y, -1, -1);
+            popup.update(x, y, width, height);
         } else {
+            popup.setWidth(width);
+            popup.setHeight(height);
             popup.showAtLocation(textView, Gravity.NO_GRAVITY, x, y);
         }
     }

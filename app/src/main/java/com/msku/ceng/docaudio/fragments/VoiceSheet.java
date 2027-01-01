@@ -134,6 +134,8 @@ public class VoiceSheet extends BottomSheetDialogFragment {
     }
 
     private void onEngineReady(int status) {
+        // The sheet may have been closed while the engine was starting.
+        if (getView() == null) return;
         connected = status == TextToSpeech.SUCCESS && ReadingVoice.apply(tts, language, ReadingVoice.DEFAULT);
         if (!connected) {
             View view = requireView();
@@ -217,8 +219,8 @@ public class VoiceSheet extends BottomSheetDialogFragment {
 
     @Override
     public void onDestroyView() {
-        handler.removeCallbacksAndMessages(null);
         tts.shutdown();
+        handler.removeCallbacksAndMessages(null);
         audioManager.abandonAudioFocusRequest(focusRequest);
         super.onDestroyView();
     }
