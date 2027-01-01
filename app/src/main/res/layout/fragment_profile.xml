@@ -170,7 +170,7 @@
                         android:id="@+id/voiceSettingValue"
                         style="@style/DocAudio.SettingValue"
                         android:ellipsize="end"
-                        android:maxWidth="170dp"
+                        android:maxWidth="220dp"
                         android:maxLines="1" />
 
                     <ImageView style="@style/DocAudio.SettingChevron" />
