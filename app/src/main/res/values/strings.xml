@@ -218,14 +218,10 @@
     <string name="profile_stat_notes">Notes</string>
     <string name="profile_stat_words">Words</string>
     <string name="profile_settings">Settings</string>
-    <string name="settings_soon">This setting is coming soon.</string>
     <string name="setting_voice">Voice</string>
-    <string name="setting_voice_value">Device default</string>
+    <string name="setting_voice_chosen">Chosen for %1$s</string>
     <string name="setting_speed">Reading speed</string>
-    <string name="setting_speed_value">1x</string>
     <string name="setting_language">Languages I speak</string>
-    <string name="setting_theme">Theme</string>
-    <string name="setting_theme_value">Light</string>
 
     <!-- Signing in and out -->
     <string name="sign_in_name_start" translatable="false">Doc</string>
@@ -274,6 +270,8 @@
     <string name="language_spoken_hint">Choose one or more. Dictation and word translations use them, and you can switch between them at the top of a note.</string>
     <string name="language_reading_title">Reading language</string>
     <string name="language_reading_hint">The language of this document. Voices come from your phone’s text-to-speech engine.</string>
+    <string name="language_voice_title">Voice language</string>
+    <string name="language_voice_hint">Every language has its own voice. Choose the language first.</string>
     <string name="language_add_title">Add language</string>
     <string name="language_install">Install more voices</string>
     <string name="reader_sample_turkish">Yapay zeka destekli sesli kitap projesine hoş geldiniz. Bu sistem metinleri cümle düzeyinde analiz eder ve seslendirir. Herhangi bir cümleye doğrudan parmağınızla dokunarak oradan dinlemeye başlayabilirsiniz. Alt kısımdaki butonlar sayesinde cümleler arasında podcast gibi kolayca gezinebilirsiniz. Bir kelimeyi seçerek ona not ekleyebilirsiniz.</string>

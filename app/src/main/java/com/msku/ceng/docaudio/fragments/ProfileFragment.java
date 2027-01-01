@@ -18,6 +18,7 @@ import androidx.credentials.ClearCredentialStateRequest;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
 import androidx.credentials.exceptions.ClearCredentialException;
+import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.gms.tasks.Task;
@@ -29,9 +30,11 @@ import com.msku.ceng.docaudio.data.BookSync;
 import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.playback.ReadingService;
-import com.msku.ceng.docaudio.ui.Messages;
 import com.msku.ceng.docaudio.ui.NoteDialogs;
 import com.msku.ceng.docaudio.util.Languages;
+import com.msku.ceng.docaudio.util.ReadingSpeed;
+import com.msku.ceng.docaudio.util.ReadingVoice;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,8 +42,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The Profile tab, with the user's account. The numbers come from the real data. The spoken languages can be chosen; the other settings
- * are shown as in the design but are not built yet, and tapping one says so.
+ * The Profile tab, with the user's account. The numbers come from the real data. The settings are the
+ * same ones the reader uses, for every book.
  */
 public class ProfileFragment extends Fragment {
 
@@ -51,6 +54,7 @@ public class ProfileFragment extends Fragment {
     /** Something was changed on another phone, or has just come in from the cloud. */
     private final Runnable reload = this::load;
     private TextView saveState, btnSignOut;
+    private TextView voiceValue, speedValue;
     private TextView statBooks, statNotes, statWords;
 
     @Nullable
@@ -68,14 +72,27 @@ public class ProfileFragment extends Fragment {
         btnSignOut = view.findViewById(R.id.btnSignOut);
         btnSignOut.setOnClickListener(v -> signOut());
 
-        ViewGroup settings = view.findViewById(R.id.settingsCard);
-        for (int i = 0; i < settings.getChildCount(); i++) {
-            View row = settings.getChildAt(i);
-            if ("setting".equals(row.getTag())) {
-                row.setOnClickListener(v ->
-                        Messages.show(view, R.string.settings_soon, requireActivity().findViewById(R.id.bottomNav)));
-            }
-        }
+        voiceValue = view.findViewById(R.id.voiceSettingValue);
+        view.findViewById(R.id.voiceSettingRow).setOnClickListener(v ->
+                show(LanguageSheet.forVoice(requireContext()), "voice_language"));
+        getChildFragmentManager().setFragmentResultListener(LanguageSheet.REQUEST_VOICE, getViewLifecycleOwner(),
+                (request, result) -> {
+                    Locale language = Locale.forLanguageTag(result.getString(LanguageSheet.RESULT_LANGUAGE, ""));
+                    show(VoiceSheet.newInstance(language, ReadingVoice.sample(language)), "voice");
+                });
+        getChildFragmentManager().setFragmentResultListener(VoiceSheet.REQUEST, getViewLifecycleOwner(),
+                (request, result) -> {
+                    showVoice();
+                    ReadingService.voiceChanged();
+                });
+
+        speedValue = view.findViewById(R.id.speedSettingValue);
+        view.findViewById(R.id.speedSettingRow).setOnClickListener(v -> show(new SpeedSheet(), "speed"));
+        getChildFragmentManager().setFragmentResultListener(SpeedSheet.REQUEST, getViewLifecycleOwner(),
+                (request, result) -> {
+                    showSpeed();
+                    ReadingService.speedChanged();
+                });
 
         TextView languageValue = view.findViewById(R.id.spokenLanguagesValue);
         showSpokenLanguages(languageValue);
@@ -84,6 +101,24 @@ public class ProfileFragment extends Fragment {
         getChildFragmentManager().setFragmentResultListener(LanguageSheet.REQUEST, getViewLifecycleOwner(),
                 (request, result) -> showSpokenLanguages(languageValue));
         return view;
+    }
+
+    // A quick second tap must not open the sheet twice.
+    private void show(DialogFragment sheet, String tag) {
+        if (getChildFragmentManager().findFragmentByTag(tag) == null) sheet.show(getChildFragmentManager(), tag);
+    }
+
+    private void showVoice() {
+        List<String> names = new ArrayList<>();
+        for (Locale language : ReadingVoice.chosen(requireContext(), Languages.mine(requireContext()))) {
+            names.add(Languages.name(language));
+        }
+        voiceValue.setText(names.isEmpty() ? getString(R.string.voice_default)
+                : getString(R.string.setting_voice_chosen, TextUtils.join(", ", names)));
+    }
+
+    private void showSpeed() {
+        speedValue.setText(ReadingSpeed.label(ReadingSpeed.get(requireContext())));
     }
 
     private void showSpokenLanguages(TextView target) {
@@ -95,6 +130,9 @@ public class ProfileFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        // The reader can change these too.
+        showVoice();
+        showSpeed();
         Store.observe(reload);
         load();
     }

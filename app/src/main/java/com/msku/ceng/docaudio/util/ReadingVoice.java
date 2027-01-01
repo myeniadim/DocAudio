@@ -7,9 +7,12 @@ import android.speech.tts.Voice;
 
 import androidx.annotation.Nullable;
 
+import java.text.DateFormat;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.MissingResourceException;
@@ -40,6 +43,21 @@ public final class ReadingVoice {
 
     public static void set(Context context, Locale language, String name) {
         prefs(context).edit().putString(PREF_VOICE + language.toLanguageTag(), name).apply();
+    }
+
+    /** The languages, out of the given ones, for which another voice than the default was chosen. */
+    public static List<Locale> chosen(Context context, Collection<Locale> languages) {
+        List<Locale> chosen = new ArrayList<>();
+        for (Locale language : languages) {
+            if (!get(context, language).equals(DEFAULT)) chosen.add(language);
+        }
+        return chosen;
+    }
+
+    /** Something to try a voice with when no document is open: the language's own name and today's date. */
+    public static String sample(Locale language) {
+        return Languages.ownName(language) + ". "
+                + DateFormat.getDateInstance(DateFormat.FULL, language).format(new Date());
     }
 
     /**
