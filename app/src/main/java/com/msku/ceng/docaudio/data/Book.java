@@ -31,6 +31,8 @@ public class Book {
     /** The sentence the reader was at when the book was last closed. */
     public int sentenceIndex;
     public int sentenceCount;
+    /** Read to the end, and not started again since. */
+    public boolean finished;
 
     /** Language tag of the text, or null while the user has not chosen one. */
     public String language;
@@ -56,11 +58,13 @@ public class Book {
 
     /** Reading progress from 0 to 100. */
     public int percent() {
+        if (finished) return 100;
         if (sentenceCount <= 0) return 0;
         return Math.min(100, Math.round(100f * (sentenceIndex + 1) / sentenceCount));
     }
 
+    /** Whether the reader stopped somewhere in the middle. */
     public boolean hasProgress() {
-        return sentenceCount > 0 && sentenceIndex > 0;
+        return !finished && sentenceCount > 0 && sentenceIndex > 0;
     }
 }

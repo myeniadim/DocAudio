@@ -338,7 +338,8 @@
 
                 <FrameLayout
                     android:layout_width="0dp"
-                    android:layout_height="63dp"
+                    android:layout_height="match_parent"
+                    android:minHeight="63dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_offset_shadow_small">
 
@@ -360,7 +361,8 @@
 
                 <FrameLayout
                     android:layout_width="0dp"
-                    android:layout_height="63dp"
+                    android:layout_height="match_parent"
+                    android:minHeight="63dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_offset_shadow_small">
@@ -382,7 +384,8 @@
 
                 <FrameLayout
                     android:layout_width="0dp"
-                    android:layout_height="63dp"
+                    android:layout_height="match_parent"
+                    android:minHeight="63dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_offset_shadow_small">

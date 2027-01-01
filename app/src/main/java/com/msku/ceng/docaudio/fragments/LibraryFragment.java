@@ -69,6 +69,7 @@ public class LibraryFragment extends Fragment {
     private final List<Object> items = new ArrayList<>();
     private final Map<String, Integer> noteCounts = new HashMap<>();
     private LibraryAdapter adapter;
+    private View loading;
 
     private final DrivePermission drivePermission = new DrivePermission(this);
     private final ActivityResultLauncher<String[]> documentPicker =
@@ -80,11 +81,14 @@ public class LibraryFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_library, container, false);
 
-        view.findViewById(R.id.btnLibraryAdd).setOnClickListener(v -> documentPicker.launch(Documents.MIME_TYPES));
         new SearchField(this, view, R.id.btnLibrarySearch, R.string.search_books_hint, typed -> {
             query = typed;
             refresh();
         });
+
+        loading = view.findViewById(R.id.libraryLoading);
+        ((TextView) loading.findViewById(R.id.loadingTitle)).setText(R.string.library_adding);
+        ((TextView) loading.findViewById(R.id.loadingMessage)).setText(R.string.library_adding_text);
 
         RecyclerView list = view.findViewById(R.id.libraryList);
         GridLayoutManager layoutManager = new GridLayoutManager(requireContext(), 2);
@@ -112,6 +116,13 @@ public class LibraryFragment extends Fragment {
     public void onPause() {
         Store.stopObserving(reload);
         super.onPause();
+    }
+
+    // The reader, which has its own loading screen, or Google's permission screen covers the library now.
+    @Override
+    public void onStop() {
+        loading.setVisibility(View.GONE);
+        super.onStop();
     }
 
     @Override
@@ -169,6 +180,7 @@ public class LibraryFragment extends Fragment {
 
     private void onDocumentPicked(@Nullable Uri uri) {
         if (uri == null) return;
+        loading.setVisibility(View.VISIBLE);
         final Context app = requireContext().getApplicationContext();
         executor.execute(() -> {
             Book added = null;
@@ -184,9 +196,13 @@ public class LibraryFragment extends Fragment {
             final Book book = added;
             if (getActivity() == null) return;
             requireActivity().runOnUiThread(() -> {
-                if (book != null) onBookAdded(book);
-                else if (getView() != null) Messages.show(getView(), R.string.reader_load_failed,
-                        requireActivity().findViewById(R.id.bottomNav));
+                if (book != null) {
+                    onBookAdded(book);
+                } else if (getView() != null) {
+                    loading.setVisibility(View.GONE);
+                    Messages.show(getView(), R.string.reader_load_failed,
+                            requireActivity().findViewById(R.id.bottomNav));
+                }
             });
         });
     }
@@ -227,6 +243,7 @@ public class LibraryFragment extends Fragment {
     }
 
     private String metaText(Book book) {
+        if (book.finished) return getString(R.string.library_meta_finished, notesText(book));
         return book.hasProgress()
                 ? getString(R.string.library_meta_progress, book.percent(), notesText(book))
                 : getString(R.string.library_meta_new, notesText(book));

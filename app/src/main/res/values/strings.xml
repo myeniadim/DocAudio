@@ -8,7 +8,10 @@
     <string name="reader_load_failed">Could not read this document</string>
     <string name="reader_file_missing">The file of this book is not on this phone. Open the book in your library to get it.</string>
     <string name="reader_empty_document">No readable text found in this document.</string>
-    <string name="reader_recognizing">Scanned document: reading page %1$d of %2$d…</string>
+    <string name="reader_opening">Opening your book…</string>
+    <string name="reader_scanned">Scanned document</string>
+    <string name="reader_recognizing">Reading page %1$d of %2$d…</string>
+    <string name="reader_not_opened">Can’t open this book</string>
     <string name="reader_protected">This book is locked (DRM) and can’t be read.</string>
     <string name="reader_overline">NOW READING</string>
     <string name="reader_overline_chapter">CHAPTER %1$d</string>
@@ -99,6 +102,8 @@
     <string name="library_add_document">Add document</string>
     <string name="library_add_title">PDF, EPUB or TXT</string>
     <string name="library_add_subtitle">Read it aloud</string>
+    <string name="library_adding">Adding your book…</string>
+    <string name="library_adding_text">A big file can take a moment.</string>
     <string name="library_continue">Continue listening</string>
     <string name="library_continue_meta">Sentence %1$d of %2$d · %3$d%%</string>
     <string name="library_your_books">Your books · %1$d</string>
@@ -113,6 +118,7 @@
     <string name="library_removed">Book removed</string>
     <string name="library_untitled">Untitled</string>
     <string name="library_meta_new">New · %1$s</string>
+    <string name="library_meta_finished">Finished · %1$s</string>
     <string name="library_meta_progress">%1$d%% · %2$s</string>
     <string name="book_start">Start listening</string>
     <string name="book_file_missing">This book’s file is missing</string>
@@ -129,6 +135,7 @@
     <string name="book_saving">Saving to Google Drive…</string>
     <string name="book_choose_file">Choose the file again</string>
     <string name="book_other_file">That is a different file. Choose the one you added this book from.</string>
+    <string name="book_not_here">This book is not on this phone yet</string>
     <string name="book_not_started">Not started yet</string>
     <string name="book_kind_pages">%1$s · %2$s</string>
     <plurals name="book_pages">

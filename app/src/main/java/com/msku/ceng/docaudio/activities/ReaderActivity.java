@@ -14,6 +14,7 @@ import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -21,6 +22,7 @@ import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -50,7 +52,7 @@ import com.msku.ceng.docaudio.util.Epub;
 import com.msku.ceng.docaudio.util.Languages;
 import com.msku.ceng.docaudio.util.ReadingSpeed;
 import com.msku.ceng.docaudio.util.ReadingVoice;
-import com.msku.ceng.docaudio.util.Sentences;
+import com.msku.ceng.docaudio.util.SentenceList;
 import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -62,14 +64,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.regex.Matcher;
 
 public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Host, ReadingService.Listener {
 
     private TextView txtBookText, txtStatusInfo, txtDocTitle, txtOverline;
     private MaterialButton btnPlayPause;
     private Button btnPrev, btnNext, btnBack;
-    private LinearProgressIndicator readingProgress;
+    private ProgressBar readingProgress;
 
     // Reads the text aloud and goes on when this screen is closed. Null until it is connected.
     private ReadingService reading;
@@ -100,11 +101,16 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     public static final String EXTRA_RESUME_SENTENCE = "resumeSentence";
     /** Whether to start reading at once (from a chapter). */
     public static final String EXTRA_PLAY = "play";
+    // What is kept when the system rebuilds this screen, for example for another theme or text size.
+    private static final String STATE_OFFSET = "offset";
+    private static final String STATE_SENTENCE = "sentence";
+    private static final String STATE_PLAY = "play";
     private int pendingOffset = -1;
     private int pendingSentence = -1;
     private boolean openedFromNote = false;
     // Play was pressed while the document was still loading.
     private boolean playWhenConnected = false;
+    private boolean loadFailed = false;
     private MaterialButton btnLanguage, btnSpeed;
     private SelectionToolbar selectionToolbar;
 
@@ -118,9 +124,6 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private final ActivityResultLauncher<Intent> notesLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onNotesClosed);
 
-    // Keeps every TTS request well below TextToSpeech.getMaxSpeechInputLength().
-    private static final int MAX_SENTENCE_LENGTH = 500;
-
     private List<String> sentenceList = new ArrayList<>();
     private int[] sentenceStarts = new int[0];
     private int[] sentenceEnds = new int[0];
@@ -129,6 +132,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     private List<Chapter> chapters = Collections.emptyList();
 
     private ScrollView scrollView;
+    // Covers the empty page until the text is there, or says why it can't be shown.
+    private View loading;
     private BackgroundColorSpan highlightSpan;
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
 
@@ -146,6 +151,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             return insets;
         });
         scrollView = findViewById(R.id.scrollView);
+        loading = findViewById(R.id.readerLoading);
 
         // Görünümleri bağla
         txtBookText = findViewById(R.id.txtBookText);
@@ -189,13 +195,18 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             intent.putExtra(NotesActivity.EXTRA_DOC_TITLE, txtDocTitle.getText().toString());
             notesLauncher.launch(intent);
         });
-        pendingOffset = getIntent().getIntExtra(EXTRA_JUMP_OFFSET, -1);
-        openedFromNote = pendingOffset >= 0;
-        pendingSentence = getIntent().getIntExtra(EXTRA_RESUME_SENTENCE, -1);
-        if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_PLAY, false)) {
-            playWhenConnected = true;
-            showPlaying(true);
+        if (savedInstanceState == null) {
+            pendingOffset = getIntent().getIntExtra(EXTRA_JUMP_OFFSET, -1);
+            pendingSentence = getIntent().getIntExtra(EXTRA_RESUME_SENTENCE, -1);
+            playWhenConnected = getIntent().getBooleanExtra(EXTRA_PLAY, false);
+        } else {
+            // The reader may have moved on since it was opened, so the intent no longer counts.
+            pendingOffset = savedInstanceState.getInt(STATE_OFFSET, -1);
+            pendingSentence = savedInstanceState.getInt(STATE_SENTENCE, -1);
+            playWhenConnected = savedInstanceState.getBoolean(STATE_PLAY, false);
         }
+        openedFromNote = pendingOffset >= 0;
+        showPlaying(playWhenConnected);
         findViewById(R.id.btnContents).setOnClickListener(v -> chooseChapter());
         getSupportFragmentManager().setFragmentResultListener(ContentsSheet.REQUEST, this,
                 (request, result) -> onChapterChosen(result.getInt(ContentsSheet.RESULT_INDEX)));
@@ -223,8 +234,8 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         } else {
             boolean isEnglishSample = Book.SAMPLE_ENGLISH.equals(documentKey);
             txtDocTitle.setText(isEnglishSample ? R.string.library_sample_english : R.string.library_sample_turkish);
-            setText(getString(isEnglishSample ? R.string.reader_sample_english : R.string.reader_sample_turkish),
-                    Collections.emptyList());
+            String text = getString(isEnglishSample ? R.string.reader_sample_english : R.string.reader_sample_turkish);
+            setText(text, SentenceList.of(text, Collections.emptyList()), Collections.emptyList());
         }
 
         bindService(new Intent(this, ReadingService.class), readingConnection, BIND_AUTO_CREATE);
@@ -239,6 +250,15 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         btnPrev.setOnClickListener(v -> {
             if (isConnected()) reading.previous();
         });
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        // Until the text is there, the place to go to is still waiting.
+        outState.putInt(STATE_OFFSET, pendingOffset);
+        outState.putInt(STATE_SENTENCE, sentenceList.isEmpty() ? pendingSentence : currentSentenceIndex);
+        outState.putBoolean(STATE_PLAY, playWhenConnected);
     }
 
     private String currentDocumentKey() {
@@ -330,6 +350,10 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
 
     // Back from the notes list: redraw the marks (notes may have been deleted) and jump to a chosen note.
     private void onNotesClosed(ActivityResult result) {
+        if (sentenceList.isEmpty()) {
+            onNotesClosedEarly(result.getResultCode() == RESULT_OK ? result.getData() : null);
+            return;
+        }
         Spannable text = (Spannable) txtBookText.getText();
         for (Object span : noteSpans.keySet()) text.removeSpan(span);
         noteSpans.clear();
@@ -342,6 +366,17 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
                 if (isConnected()) reading.play();
                 else playWhenConnected = true;
             }
+        }
+    }
+
+    // The text is not there yet (or never will be): go to the chosen note once it is.
+    private void onNotesClosedEarly(@Nullable Intent data) {
+        if (loadFailed || data == null || !data.hasExtra(NotesActivity.EXTRA_OFFSET)) return;
+        pendingOffset = data.getIntExtra(NotesActivity.EXTRA_OFFSET, 0);
+        openedFromNote = true;
+        if (data.getBooleanExtra(EXTRA_PLAY, false)) {
+            playWhenConnected = true;
+            showPlaying(true);
         }
     }
 
@@ -404,6 +439,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
 
     private void setReadingLanguage(Locale language) {
         readingLanguage = language;
+        btnLanguage.setVisibility(View.VISIBLE);
         btnLanguage.setText(language.toLanguageTag().toUpperCase(Locale.ROOT));
         btnLanguage.setContentDescription(getString(R.string.reader_language_description, Languages.name(language)));
         if (isConnected()) reading.setLanguage(language);
@@ -480,6 +516,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
             if (openedFromNote) {
                 reading.pause();
                 reading.seekTo(currentSentenceIndex);
+                openedFromNote = false;
             } else {
                 currentSentenceIndex = reading.getIndex();
                 showProgress(currentSentenceIndex + 1);
@@ -513,7 +550,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
         currentSentenceIndex = 0;
         clearHighlight();
         txtStatusInfo.setText(R.string.reader_finished);
-        readingProgress.setProgress(0, false);
+        readingProgress.setProgress(readingProgress.getMax(), false);
     }
 
     @Override
@@ -556,6 +593,7 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
 
     private void loadDocument() {
         txtStatusInfo.setText(R.string.reader_loading);
+        showLoading(R.string.reader_opening, null);
         loader.execute(() -> {
             Book book = Store.get(this).book(documentKey);
             if (book != null) runOnUiThread(() -> txtDocTitle.setText(book.title));
@@ -579,14 +617,18 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
                 runOnUiThread(() -> showLoadError(R.string.reader_load_failed));
                 return;
             }
+            // Slow for a long book. Done here, so the loading screen keeps moving.
+            final SentenceList sentences = SentenceList.of(document.text, document.chapters);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 txtStatusInfo.setKeepScreenOn(false);
                 if (document.text.isEmpty()) {
                     showLoadError(R.string.reader_empty_document);
                 } else {
-                    setText(document.text, document.chapters);
+                    setText(document.text, sentences, document.chapters);
                     saveChapters();
+                    // Once the text has been laid out, which takes a moment for a long book.
+                    txtBookText.post(this::hideLoading);
                 }
             });
         });
@@ -595,7 +637,26 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     // Recognizing a scan can take minutes, so the screen stays on.
     private void showRecognizing(int page, int count) {
         txtStatusInfo.setKeepScreenOn(true);
-        txtStatusInfo.setText(getString(R.string.reader_recognizing, page, count));
+        showLoading(R.string.reader_scanned, getString(R.string.reader_recognizing, page, count));
+        LinearProgressIndicator progress = loading.findViewById(R.id.loadingProgress);
+        progress.setVisibility(View.VISIBLE);
+        progress.setMax(count);
+        progress.setProgress(page, true);
+    }
+
+    // Takes the whole screen below the title: there is nothing to listen to yet.
+    private void showLoading(int titleRes, String message) {
+        loading.setVisibility(View.VISIBLE);
+        findViewById(R.id.playerWrap).setVisibility(View.INVISIBLE);
+        ((TextView) loading.findViewById(R.id.loadingTitle)).setText(titleRes);
+        TextView text = loading.findViewById(R.id.loadingMessage);
+        text.setText(message);
+        text.setVisibility(message == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void hideLoading() {
+        loading.setVisibility(View.GONE);
+        findViewById(R.id.playerWrap).setVisibility(View.VISIBLE);
     }
 
     // For the book's own screen, which does not open the document itself.
@@ -605,75 +666,32 @@ public class ReaderActivity extends AppCompatActivity implements AddNoteSheet.Ho
     }
 
     private void showLoadError(int messageRes) {
+        loadFailed = true;
         playWhenConnected = false;
         showPlaying(false);
         txtStatusInfo.setKeepScreenOn(false);
-        txtStatusInfo.setText(messageRes);
-        Toast.makeText(this, messageRes, Toast.LENGTH_LONG).show();
-    }
-
-    // Splits the text into sentences, remembering where each one sits in the text.
-    private void splitSentences(String text) {
-        List<String> sentences = new ArrayList<>();
-        List<Integer> starts = new ArrayList<>();
-        // A chapter always starts a new sentence, also when the text before it has no full stop.
-        int partStart = 0;
-        for (Chapter chapter : chapters) {
-            splitPart(text, partStart, chapter.startOffset, sentences, starts);
-            chapter.sentenceIndex = sentences.size();
-            partStart = chapter.startOffset;
-        }
-        splitPart(text, partStart, text.length(), sentences, starts);
-
-        sentenceList = sentences;
-        sentenceStarts = new int[sentences.size()];
-        sentenceEnds = new int[sentences.size()];
-        for (int i = 0; i < sentences.size(); i++) {
-            sentenceStarts[i] = starts.get(i);
-            sentenceEnds[i] = starts.get(i) + sentences.get(i).length();
-        }
-    }
-
-    private static void splitPart(String text, int start, int end, List<String> sentences, List<Integer> starts) {
-        while (end > start && Character.isWhitespace(text.charAt(end - 1))) end--;
-        Matcher matcher = Sentences.BREAK.matcher(text).region(start, end);
-        while (matcher.find()) {
-            addSegment(text, start, matcher.start(), sentences, starts);
-            start = matcher.end();
-        }
-        addSegment(text, start, end, sentences, starts);
-    }
-
-    private static void addSegment(String text, int start, int end, List<String> sentences, List<Integer> starts) {
-        while (start < end) {
-            int chunkEnd = end;
-            if (end - start > MAX_SENTENCE_LENGTH) {
-                int lastSpace = text.lastIndexOf(' ', start + MAX_SENTENCE_LENGTH);
-                chunkEnd = lastSpace > start ? lastSpace : start + MAX_SENTENCE_LENGTH;
-            }
-            if (chunkEnd > start) {
-                sentences.add(text.substring(start, chunkEnd));
-                starts.add(start);
-            }
-            start = chunkEnd;
-            while (start < end && Character.isWhitespace(text.charAt(start))) start++;
-        }
+        txtStatusInfo.setText("");
+        showLoading(R.string.reader_not_opened, getString(messageRes));
+        loading.findViewById(R.id.loadingSpinner).setVisibility(View.GONE);
+        loading.findViewById(R.id.loadingProgress).setVisibility(View.GONE);
     }
 
     // Shows the text. A tap starts reading at that sentence; a long press selects text (see setupTapToRead).
-    private void setText(String text, List<Chapter> chapters) {
+    private void setText(String text, SentenceList sentences, List<Chapter> chapters) {
         fullPageText = text;
         this.chapters = chapters;
         findViewById(R.id.btnContents).setVisibility(chapters.isEmpty() ? View.GONE : View.VISIBLE);
         currentSentenceIndex = 0;
-        splitSentences(text);
+        sentenceList = sentences.sentences;
+        sentenceStarts = sentences.starts;
+        sentenceEnds = sentences.ends;
 
         txtBookText.setTextIsSelectable(true);
         txtBookText.setHighlightColor(ContextCompat.getColor(this, R.color.note_vocab_container));
         noteSpans.clear();
         txtBookText.setText(new SpannableString(text), TextView.BufferType.SPANNABLE);
         scrollView.scrollTo(0, 0);
-        showProgress(0);
+        showProgress(1);
         loadNotes();
         loadLanguage(text);
         applyPendingJump();

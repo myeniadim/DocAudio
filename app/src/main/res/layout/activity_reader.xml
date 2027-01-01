@@ -128,6 +128,7 @@
             android:textColor="@color/text_primary"
             android:textSize="13sp"
             android:textStyle="bold"
+            android:visibility="gone"
             app:backgroundTint="@color/bg_surface"
             app:cornerRadius="6dp"
             app:strokeColor="@color/border_default"
@@ -154,11 +155,13 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/appBarDivider">
 
-        <TextView
+        <com.msku.ceng.docaudio.ui.BookTextView
             android:id="@+id/txtBookText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:breakStrategy="simple"
             android:fontFamily="@font/fraunces_family"
+            android:hyphenationFrequency="none"
             android:lineSpacingMultiplier="1.3"
             android:textColor="@color/text_primary"
             android:textSize="19sp" />
@@ -194,150 +197,178 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <!-- The buttons are 48dp high to touch and 36dp to see, hence the negative margins. -->
+                <TextView
+                    android:id="@+id/txtStatusInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <ProgressBar
+                    android:id="@+id/readingProgress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginTop="10dp"
+                    android:progressDrawable="@drawable/progress_book" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="-6dp"
-                    android:layout_marginBottom="-6dp"
+                    android:layout_marginTop="10dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/txtStatusInfo"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
-                        android:layout_weight="1"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnVoice"
                         style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="56dp"
+                        android:layout_width="48dp"
                         android:layout_height="48dp"
-                        android:layout_marginEnd="8dp"
                         android:contentDescription="@string/voice_title"
                         android:insetLeft="0dp"
-                        android:insetTop="6dp"
+                        android:insetTop="0dp"
                         android:insetRight="0dp"
-                        android:insetBottom="6dp"
+                        android:insetBottom="0dp"
                         android:minWidth="0dp"
                         android:padding="0dp"
-                        app:backgroundTint="@color/bg_surface"
-                        app:cornerRadius="6dp"
+                        app:backgroundTint="@color/bg_sunken"
+                        app:cornerRadius="24dp"
                         app:icon="@drawable/ic_voice"
                         app:iconGravity="textStart"
                         app:iconPadding="0dp"
-                        app:iconSize="20dp"
+                        app:iconSize="22dp"
                         app:iconTint="@color/text_primary"
-                        app:strokeColor="@color/border_default"
-                        app:strokeWidth="2dp" />
+                        app:strokeWidth="0dp" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnSpeed"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="48dp"
-                        android:insetLeft="0dp"
-                        android:insetTop="6dp"
-                        android:insetRight="0dp"
-                        android:insetBottom="6dp"
-                        android:minWidth="56dp"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        app:backgroundTint="@color/bg_surface"
-                        app:cornerRadius="6dp"
-                        app:strokeColor="@color/border_default"
-                        app:strokeWidth="2dp" />
-                </LinearLayout>
-
-                <com.google.android.material.progressindicator.LinearProgressIndicator
-                    android:id="@+id/readingProgress"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    app:indicatorColor="@color/brand_primary"
-                    app:trackColor="@color/border_subtle"
-                    app:trackCornerRadius="4dp"
-                    app:trackThickness="8dp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:gravity="center"
-                    android:orientation="horizontal">
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPrev"
-                        style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="50dp"
+                        android:layout_height="50dp"
                         android:contentDescription="@string/reader_previous"
                         android:insetLeft="0dp"
                         android:insetTop="0dp"
                         android:insetRight="0dp"
                         android:insetBottom="0dp"
+                        android:minWidth="0dp"
                         android:padding="0dp"
                         app:backgroundTint="@color/bg_surface"
-                        app:cornerRadius="6dp"
+                        app:cornerRadius="25dp"
                         app:icon="@drawable/ic_previous"
                         app:iconGravity="textStart"
                         app:iconPadding="0dp"
+                        app:iconSize="24dp"
                         app:iconTint="@color/text_primary"
                         app:strokeColor="@color/border_default"
                         app:strokeWidth="2dp" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnPlayPause"
-                        style="@style/Widget.Material3.Button.Icon"
-                        android:layout_width="64dp"
-                        android:layout_height="64dp"
-                        android:layout_marginStart="24dp"
-                        android:layout_marginEnd="24dp"
-                        android:contentDescription="@string/reader_play"
-                        android:insetLeft="0dp"
-                        android:insetTop="0dp"
-                        android:insetRight="0dp"
-                        android:insetBottom="0dp"
-                        android:padding="0dp"
-                        app:backgroundTint="@color/brand_primary"
-                        app:cornerRadius="12dp"
-                        app:icon="@drawable/ic_play"
-                        app:iconGravity="textStart"
-                        app:iconPadding="0dp"
-                        app:iconSize="32dp"
-                        app:iconTint="@color/text_primary"
-                        app:strokeColor="@color/border_default"
-                        app:strokeWidth="2dp" />
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <!-- The ink circle behind the button is its offset shadow. -->
+                    <FrameLayout
+                        android:layout_width="68dp"
+                        android:layout_height="68dp"
+                        android:background="@drawable/bg_play_shadow">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPlayPause"
+                            style="@style/Widget.Material3.Button"
+                            android:layout_width="66dp"
+                            android:layout_height="66dp"
+                            android:contentDescription="@string/reader_play"
+                            android:insetLeft="0dp"
+                            android:insetTop="0dp"
+                            android:insetRight="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:padding="0dp"
+                            app:backgroundTint="@color/brand_primary"
+                            app:cornerRadius="33dp"
+                            app:icon="@drawable/ic_play"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="30dp"
+                            app:iconTint="@color/text_primary"
+                            app:strokeColor="@color/border_default"
+                            app:strokeWidth="2dp" />
+                    </FrameLayout>
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnNext"
-                        style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="50dp"
+                        android:layout_height="50dp"
                         android:contentDescription="@string/reader_next"
                         android:insetLeft="0dp"
                         android:insetTop="0dp"
                         android:insetRight="0dp"
                         android:insetBottom="0dp"
+                        android:minWidth="0dp"
                         android:padding="0dp"
                         app:backgroundTint="@color/bg_surface"
-                        app:cornerRadius="6dp"
+                        app:cornerRadius="25dp"
                         app:icon="@drawable/ic_next"
                         app:iconGravity="textStart"
                         app:iconPadding="0dp"
+                        app:iconSize="24dp"
                         app:iconTint="@color/text_primary"
                         app:strokeColor="@color/border_default"
                         app:strokeWidth="2dp" />
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSpeed"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:insetLeft="0dp"
+                        android:insetTop="0dp"
+                        android:insetRight="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:maxLines="1"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        app:autoSizeMaxTextSize="13sp"
+                        app:autoSizeMinTextSize="9sp"
+                        app:autoSizeTextType="uniform"
+                        app:backgroundTint="@color/bg_sunken"
+                        app:cornerRadius="24dp"
+                        app:strokeWidth="0dp" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </FrameLayout>
+
+    <!-- Covers the page and the player until the text is there. -->
+    <include
+        android:id="@+id/readerLoading"
+        layout="@layout/view_loading"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/appBarDivider" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

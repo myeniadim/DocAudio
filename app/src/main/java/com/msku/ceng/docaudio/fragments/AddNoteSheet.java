@@ -19,6 +19,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.animation.AnimationUtils;
 import android.graphics.Typeface;
 import android.widget.EditText;
 import android.widget.ImageButton;
@@ -361,6 +362,8 @@ public class AddNoteSheet extends BottomSheetDialogFragment {
         boolean loading = state == TranslateState.LOADING;
         btnTranslate.setBackgroundResource(loading ? R.drawable.bg_ai_button_busy : R.drawable.bg_ai_button);
         translateIcon.setImageResource(loading ? R.drawable.ic_spinner : R.drawable.ic_sparkle);
+        if (loading) translateIcon.startAnimation(AnimationUtils.loadAnimation(requireContext(), R.anim.spin));
+        else translateIcon.clearAnimation();
         translateLabel.setText(loading ? getString(R.string.sheet_translating)
                 : state == TranslateState.DONE ? getString(R.string.sheet_translate_again)
                 : getString(R.string.sheet_translate, Languages.name(noteLanguage)));

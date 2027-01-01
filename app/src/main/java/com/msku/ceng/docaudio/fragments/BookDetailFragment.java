@@ -188,7 +188,7 @@ public class BookDetailFragment extends Fragment {
         setText(R.id.detailTitle, book.title);
         setText(R.id.detailMeta, metaText());
         ((ProgressBar) requireView().findViewById(R.id.detailProgress))
-                .setProgress(book.hasProgress() ? book.percent() : 0);
+                .setProgress(book.finished || book.hasProgress() ? book.percent() : 0);
         setText(R.id.btnListenLabel, getString(book.hasProgress() ? R.string.library_continue : R.string.book_start));
         setText(R.id.statNotesValue, String.valueOf(noteCount));
         setText(R.id.statDueValue, String.valueOf(dueCount));
@@ -241,6 +241,7 @@ public class BookDetailFragment extends Fragment {
     }
 
     private String metaText() {
+        if (book.finished) return getString(R.string.reader_finished);
         if (!book.hasProgress()) return getString(R.string.book_not_started);
         int chapter = currentChapter();
         return chapter >= 0
@@ -279,6 +280,13 @@ public class BookDetailFragment extends Fragment {
         }
     }
 
+    // Without the file there is no text to open, so this says so instead.
+    private boolean hasFile() {
+        if (Book.isSample(docKey()) || BookFiles.find(requireContext(), docKey()) != null) return true;
+        showMessage(R.string.book_not_here);
+        return false;
+    }
+
     private void showContents() {
         if (chapters.isEmpty() || getChildFragmentManager().isStateSaved()
                 || getChildFragmentManager().findFragmentByTag("contents") != null) return;
@@ -286,7 +294,7 @@ public class BookDetailFragment extends Fragment {
     }
 
     private void openChapter(int index) {
-        if (index < chapters.size()) {
+        if (index < chapters.size() && hasFile()) {
             startActivity(ReaderLauncher.forChapter(requireContext(), docKey(), chapters.get(index)));
         }
     }
@@ -346,7 +354,7 @@ public class BookDetailFragment extends Fragment {
     private void onNotesClosed(ActivityResult result) {
         Intent data = result.getData();
         if (result.getResultCode() != Activity.RESULT_OK || data == null
-                || !data.hasExtra(NotesActivity.EXTRA_OFFSET)) return;
+                || !data.hasExtra(NotesActivity.EXTRA_OFFSET) || !hasFile()) return;
         Intent intent = ReaderLauncher.forDocument(requireContext(), docKey());
         intent.putExtra(ReaderActivity.EXTRA_JUMP_OFFSET, data.getIntExtra(NotesActivity.EXTRA_OFFSET, 0));
         intent.putExtra(ReaderActivity.EXTRA_PLAY, data.getBooleanExtra(ReaderActivity.EXTRA_PLAY, false));

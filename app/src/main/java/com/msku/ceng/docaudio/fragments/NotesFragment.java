@@ -18,6 +18,7 @@ import com.msku.ceng.docaudio.R;
 import com.msku.ceng.docaudio.activities.ReaderActivity;
 import com.msku.ceng.docaudio.adapters.NoteListAdapter;
 import com.msku.ceng.docaudio.data.Book;
+import com.msku.ceng.docaudio.data.BookFiles;
 import com.msku.ceng.docaudio.data.Note;
 import com.msku.ceng.docaudio.data.Store;
 import com.msku.ceng.docaudio.ui.Messages;
@@ -179,12 +180,28 @@ public class NotesFragment extends Fragment implements NoteListAdapter.Listener 
         chip.setBackgroundResource(type.equals(filter) ? R.drawable.bg_filter_selected : R.drawable.bg_filter_unselected);
     }
 
-    // Opens the document the note belongs to, at the noted sentence.
+    // Opens the document the note belongs to, at the noted sentence. The book's own screen gets the file when
+    // that is not on this phone.
     @Override
     public void onOpen(Note note) {
+        if (!Book.isSample(note.docKey) && BookFiles.find(requireContext(), note.docKey) == null) {
+            openDetail(note.docKey);
+            return;
+        }
         Intent intent = ReaderLauncher.forDocument(requireContext(), note.docKey);
         intent.putExtra(ReaderActivity.EXTRA_JUMP_OFFSET, note.startOffset);
         startActivity(intent);
+    }
+
+    private void openDetail(String docKey) {
+        if (getParentFragmentManager().isStateSaved()) return;
+        Messages.show(requireActivity().findViewById(R.id.main), R.string.book_not_here,
+                requireActivity().findViewById(R.id.bottomNav));
+        getParentFragmentManager().beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragmentContainer, BookDetailFragment.newInstance(docKey))
+                .addToBackStack(null)
+                .commit();
     }
 
     @Override
