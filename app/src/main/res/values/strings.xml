@@ -261,7 +261,9 @@
     <string name="voice_default_hint">Set in your phone’s settings</string>
     <string name="voice_number">Voice %1$d</string>
     <string name="voice_origin">%1$s · %2$s</string>
-    <string name="voice_hint">For every book in %1$s. The voices come from your phone.</string>
+    <string name="voice_online">%1$s · Online</string>
+    <string name="voice_online_failed">This voice needs an internet connection.</string>
+    <string name="voice_hint">For every book in %1$s. The voices come from your phone. Online voices need the internet: the text is sent to your phone’s speech service.</string>
     <string name="voice_none">There is no %1$s voice on this phone yet.</string>
     <string name="voice_sample_play">Try %1$s</string>
     <string name="voice_sample_stop">Stop %1$s</string>

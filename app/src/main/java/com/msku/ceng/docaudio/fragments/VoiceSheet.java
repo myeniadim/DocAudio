@@ -29,6 +29,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.msku.ceng.docaudio.R;
+import com.msku.ceng.docaudio.ui.Messages;
 import com.msku.ceng.docaudio.util.Languages;
 import com.msku.ceng.docaudio.util.ReadingSpeed;
 import com.msku.ceng.docaudio.util.ReadingVoice;
@@ -128,7 +129,7 @@ public class VoiceSheet extends BottomSheetDialogFragment {
 
             @Override
             public void onError(String id) {
-                handler.post(() -> onSampleEnded(id));
+                handler.post(() -> onSampleFailed(id));
             }
         });
     }
@@ -144,7 +145,7 @@ public class VoiceSheet extends BottomSheetDialogFragment {
             view.findViewById(R.id.voiceUse).setEnabled(false);
             return;
         }
-        voices = ReadingVoice.installed(tts, language);
+        voices = ReadingVoice.available(tts, language);
         // The chosen voice may have been removed from the phone.
         if (positionOf(selected) < 0) selected = ReadingVoice.DEFAULT;
         adapter.notifyDataSetChanged();
@@ -193,6 +194,12 @@ public class VoiceSheet extends BottomSheetDialogFragment {
         if (!id.equals("SAMPLE_" + sampleCount)) return;
         sampling = null;
         adapter.notifyDataSetChanged();
+    }
+
+    private void onSampleFailed(String id) {
+        if (sampling == null || !id.equals("SAMPLE_" + sampleCount)) return;
+        if (ReadingVoice.isOnline(tts)) Messages.show(requireView(), R.string.voice_online_failed, null);
+        onSampleEnded(id);
     }
 
     private void use() {
@@ -278,8 +285,9 @@ public class VoiceSheet extends BottomSheetDialogFragment {
 
         private String origin(Voice voice) {
             String country = voice.getLocale().getDisplayCountry(Locale.ENGLISH);
-            return country.isEmpty() ? Languages.name(language)
+            String origin = country.isEmpty() ? Languages.name(language)
                     : getString(R.string.voice_origin, Languages.name(language), country);
+            return voice.isNetworkConnectionRequired() ? getString(R.string.voice_online, origin) : origin;
         }
 
         @Override
