@@ -81,11 +81,15 @@ public class ReadingService extends Service {
     // Longer than any single sentence takes; renewed with every sentence.
     private static final long WAKE_LOCK_MS = 5 * 60 * 1000;
 
+    // How long an online voice may take to make its first sound before the phone's default voice takes over.
+    private static final long ONLINE_TIMEOUT_MS = 6 * 1000;
+
     private static ReadingService running;
 
     private final IBinder binder = new LocalBinder();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable leaveLater = this::leaveForeground;
+    private final Runnable onlineTimeout = this::leaveOnlineVoice;
 
     private TextToSpeech tts;
     private boolean connected = false;
@@ -93,6 +97,8 @@ public class ReadingService extends Service {
     // True once the engine speaks the reading language.
     private boolean voiceReady = false;
     private Locale language;
+    // The chosen online voice could not be reached; the default one reads until the user presses play again.
+    private boolean onlineFailed = false;
 
     private String docKey = "";
     private String title = "";
@@ -192,6 +198,11 @@ public class ReadingService extends Service {
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override
             public void onStart(String id) { }
+
+            @Override
+            public void onAudioAvailable(String id, byte[] audio) {
+                handler.post(() -> onSoundStarted(id));
+            }
 
             @Override
             public void onDone(String id) {
@@ -320,6 +331,7 @@ public class ReadingService extends Service {
 
     /** The user has chosen another voice. Like a new speed, it goes on from the same word. */
     public void onVoiceChanged() {
+        onlineFailed = false;
         applyLanguage();
         boolean goOn = playing && wordsReported;
         // The new voice has to show for itself that it reports words.
@@ -348,6 +360,10 @@ public class ReadingService extends Service {
         if (audioManager.requestAudioFocus(focusRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return;
         playing = true;
         resumeOnFocus = false;
+        if (onlineFailed) {
+            onlineFailed = false;
+            applyLanguage();
+        }
         handler.removeCallbacks(leaveLater);
         if (!receiverRegistered) {
             ContextCompat.registerReceiver(this, headphonesUnplugged,
@@ -390,6 +406,7 @@ public class ReadingService extends Service {
         if (!playing) return;
         playing = false;
         utteranceId = "";
+        handler.removeCallbacks(onlineTimeout);
         tts.stop();
         silentTrack.stop();
         if (wakeLock.isHeld()) wakeLock.release();
@@ -443,7 +460,18 @@ public class ReadingService extends Service {
 
     private void applyLanguage() {
         voiceReady = connected && language != null
-                && ReadingVoice.apply(tts, language, ReadingVoice.get(this, language));
+                && ReadingVoice.apply(tts, language,
+                        onlineFailed ? ReadingVoice.DEFAULT : ReadingVoice.get(this, language));
+    }
+
+    /** Goes on from the same word with the default voice. Returns false if no online voice was in use. */
+    private boolean leaveOnlineVoice() {
+        if (!playing || onlineFailed || !ReadingVoice.isOnline(tts)) return false;
+        Log.w(TAG, "Online voice not reachable, using the default voice");
+        onlineFailed = true;
+        applyLanguage();
+        speakFrom(wordStart);
+        return true;
     }
 
     private void speak() {
@@ -465,9 +493,15 @@ public class ReadingService extends Service {
         utteranceId = "SENTENCE_" + ++utteranceCount;
         spokenFrom = start;
         wordStart = start;
+        handler.removeCallbacks(onlineTimeout);
+        if (!onlineFailed && ReadingVoice.isOnline(tts)) handler.postDelayed(onlineTimeout, ONLINE_TIMEOUT_MS);
         if (tts.speak(sentences.get(index).substring(start), TextToSpeech.QUEUE_FLUSH, null, utteranceId) != TextToSpeech.SUCCESS) {
             onSentenceFailed(utteranceId, TextToSpeech.ERROR);
         }
+    }
+
+    private void onSoundStarted(String id) {
+        if (id.equals(utteranceId)) handler.removeCallbacks(onlineTimeout);
     }
 
     private void onWordStarted(String id, int start) {
@@ -479,6 +513,7 @@ public class ReadingService extends Service {
     private void onSentenceDone(String id) {
         // Late events of a sentence that was stopped or skipped are ignored.
         if (!playing || !id.equals(utteranceId)) return;
+        handler.removeCallbacks(onlineTimeout);
         if (index + 1 < sentences.size()) {
             seekTo(index + 1);
             return;
@@ -494,6 +529,7 @@ public class ReadingService extends Service {
     private void onSentenceFailed(String id, int errorCode) {
         if (!playing || !id.equals(utteranceId)) return;
         Log.e(TAG, "TTS error " + errorCode);
+        if (leaveOnlineVoice()) return;
         pause();
         if (listener != null) listener.onSpeechFailed(languageForMessage());
     }

@@ -68,7 +68,7 @@ public final class ReadingVoice {
         if (tts.setLanguage(language) < TextToSpeech.LANG_AVAILABLE) return false;
         if (name.equals(DEFAULT)) return true;
         for (Voice voice : voices(tts)) {
-            if (voice.getName().equals(name) && isInstalled(voice)) {
+            if (voice.getName().equals(name) && isUsable(voice)) {
                 // If this fails the engine keeps the default voice set above.
                 tts.setVoice(voice);
                 break;
@@ -78,10 +78,10 @@ public final class ReadingVoice {
     }
 
     /**
-     * The voices on the phone for a language, those of the default voice's country first. Voices that need
-     * the internet are left out, because the reading would stop with the connection.
+     * The voices for a language, those of the default voice's country first. Voices that need the internet
+     * come after all the others.
      */
-    public static List<Voice> installed(TextToSpeech tts, Locale language) {
+    public static List<Voice> available(TextToSpeech tts, Locale language) {
         List<Voice> found = new ArrayList<>();
         if (tts.setLanguage(language) < TextToSpeech.LANG_AVAILABLE) return found;
         Voice standard = tts.getVoice();
@@ -89,12 +89,13 @@ public final class ReadingVoice {
         Locale spoken = standard != null ? standard.getLocale() : language;
         for (Voice voice : voices(tts)) {
             String code = code(voice.getLocale());
-            if ((code.equals(code(language)) || code.equals(code(spoken))) && isInstalled(voice)
+            if ((code.equals(code(language)) || code.equals(code(spoken))) && isUsable(voice)
                     && !voice.getFeatures().contains(FEATURE_DEFAULT_VOICE)) {
                 found.add(voice);
             }
         }
-        found.sort(Comparator.comparing((Voice voice) -> !voice.getLocale().getCountry().equals(spoken.getCountry()))
+        found.sort(Comparator.comparing(Voice::isNetworkConnectionRequired)
+                .thenComparing(voice -> !voice.getLocale().getCountry().equals(spoken.getCountry()))
                 .thenComparing(voice -> voice.getLocale().getDisplayCountry(Locale.ENGLISH))
                 .thenComparing(Voice::getName));
         return found;
@@ -112,9 +113,14 @@ public final class ReadingVoice {
         return text.substring(0, end > 0 ? end : SAMPLE_MAX);
     }
 
-    private static boolean isInstalled(Voice voice) {
-        return !voice.isNetworkConnectionRequired()
-                && !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
+    /** Whether the voice the engine speaks with now needs the internet. */
+    public static boolean isOnline(TextToSpeech tts) {
+        Voice voice = tts.getVoice();
+        return voice != null && voice.isNetworkConnectionRequired();
+    }
+
+    private static boolean isUsable(Voice voice) {
+        return !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
     }
 
     private static Set<Voice> voices(TextToSpeech tts) {
