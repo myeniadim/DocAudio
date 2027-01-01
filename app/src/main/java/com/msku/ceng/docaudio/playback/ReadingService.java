@@ -308,6 +308,16 @@ public class ReadingService extends Service {
         updateSession();
     }
 
+    /** The speed was changed outside the reader, while a book may be read in the background. */
+    public static void speedChanged() {
+        if (running != null) running.onSpeedChanged();
+    }
+
+    /** The same for the voice. */
+    public static void voiceChanged() {
+        if (running != null && running.language != null) running.onVoiceChanged();
+    }
+
     /** The user has chosen another voice. Like a new speed, it goes on from the same word. */
     public void onVoiceChanged() {
         applyLanguage();

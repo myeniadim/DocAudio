@@ -146,14 +146,12 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Only the spoken languages work; the other settings are not built yet -->
             <TextView
                 style="@style/DocAudio.Overline"
                 android:layout_marginTop="24dp"
                 android:text="@string/profile_settings" />
 
             <LinearLayout
-                android:id="@+id/settingsCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -161,16 +159,19 @@
                 android:orientation="vertical">
 
                 <LinearLayout
-                    style="@style/DocAudio.SettingRow"
-                    android:tag="setting">
+                    android:id="@+id/voiceSettingRow"
+                    style="@style/DocAudio.SettingRow">
 
                     <TextView
                         style="@style/DocAudio.SettingLabel"
                         android:text="@string/setting_voice" />
 
                     <TextView
+                        android:id="@+id/voiceSettingValue"
                         style="@style/DocAudio.SettingValue"
-                        android:text="@string/setting_voice_value" />
+                        android:ellipsize="end"
+                        android:maxWidth="220dp"
+                        android:maxLines="1" />
 
                     <ImageView style="@style/DocAudio.SettingChevron" />
                 </LinearLayout>
@@ -178,16 +179,16 @@
                 <View style="@style/DocAudio.SettingDivider" />
 
                 <LinearLayout
-                    style="@style/DocAudio.SettingRow"
-                    android:tag="setting">
+                    android:id="@+id/speedSettingRow"
+                    style="@style/DocAudio.SettingRow">
 
                     <TextView
                         style="@style/DocAudio.SettingLabel"
                         android:text="@string/setting_speed" />
 
                     <TextView
-                        style="@style/DocAudio.SettingValue"
-                        android:text="@string/setting_speed_value" />
+                        android:id="@+id/speedSettingValue"
+                        style="@style/DocAudio.SettingValue" />
 
                     <ImageView style="@style/DocAudio.SettingChevron" />
                 </LinearLayout>
@@ -208,23 +209,6 @@
                         android:ellipsize="end"
                         android:maxWidth="170dp"
                         android:maxLines="1" />
-
-                    <ImageView style="@style/DocAudio.SettingChevron" />
-                </LinearLayout>
-
-                <View style="@style/DocAudio.SettingDivider" />
-
-                <LinearLayout
-                    style="@style/DocAudio.SettingRow"
-                    android:tag="setting">
-
-                    <TextView
-                        style="@style/DocAudio.SettingLabel"
-                        android:text="@string/setting_theme" />
-
-                    <TextView
-                        style="@style/DocAudio.SettingValue"
-                        android:text="@string/setting_theme_value" />
 
                     <ImageView style="@style/DocAudio.SettingChevron" />
                 </LinearLayout>

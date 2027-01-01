@@ -36,9 +36,12 @@ import java.util.Set;
 public class LanguageSheet extends BottomSheetDialogFragment {
 
     public static final String REQUEST = "language";
+    /** The result for {@link #forVoice}, so that it is not taken for another choice on the same screen. */
+    public static final String REQUEST_VOICE = "voice_language";
     public static final String RESULT_LANGUAGE = "language";
 
     private static final String ARG_READING = "reading";
+    private static final String ARG_VOICE = "voice";
     private static final String ARG_MINE = "mine";
     private static final String ARG_OTHERS = "others";
     private static final String ARG_SELECTED = "selected";
@@ -54,6 +57,13 @@ public class LanguageSheet extends BottomSheetDialogFragment {
     /** For the reading language of a document. */
     public static LanguageSheet forReading(Context context, List<Locale> voices, Locale selected) {
         return newInstance(context, true, voices, Collections.singletonList(selected));
+    }
+
+    /** For choosing the language whose voice is going to be changed. */
+    public static LanguageSheet forVoice(Context context) {
+        LanguageSheet sheet = newInstance(context, true, Languages.all(), Collections.emptyList());
+        sheet.requireArguments().putBoolean(ARG_VOICE, true);
+        return sheet;
     }
 
     private static LanguageSheet newInstance(Context context, boolean reading, List<Locale> available,
@@ -93,7 +103,8 @@ public class LanguageSheet extends BottomSheetDialogFragment {
         View view = inflater.inflate(R.layout.sheet_language, container, false);
         boolean reading = requireArguments().getBoolean(ARG_READING);
         ((TextView) view.findViewById(R.id.languageHint)).setText(
-                reading ? R.string.language_reading_hint : R.string.language_spoken_hint);
+                requireArguments().getBoolean(ARG_VOICE) ? R.string.language_voice_hint
+                        : reading ? R.string.language_reading_hint : R.string.language_spoken_hint);
         view.findViewById(R.id.languageClose).setOnClickListener(v -> dismiss());
 
         View install = view.findViewById(R.id.languageInstall);
@@ -129,6 +140,7 @@ public class LanguageSheet extends BottomSheetDialogFragment {
     private void showLanguages(View view) {
         Bundle args = requireArguments();
         ((TextView) view.findViewById(R.id.languageTitle)).setText(adding ? R.string.language_add_title
+                : args.getBoolean(ARG_VOICE) ? R.string.language_voice_title
                 : args.getBoolean(ARG_READING) ? R.string.language_reading_title : R.string.language_spoken_title);
         List<String> others = args.getStringArrayList(ARG_OTHERS);
         view.findViewById(R.id.languageAdd).setVisibility(adding || others.isEmpty() ? View.GONE : View.VISIBLE);
@@ -168,7 +180,8 @@ public class LanguageSheet extends BottomSheetDialogFragment {
         Bundle result = new Bundle();
         result.putString(RESULT_LANGUAGE, tag);
         if (requireArguments().getBoolean(ARG_READING)) {
-            getParentFragmentManager().setFragmentResult(REQUEST, result);
+            getParentFragmentManager().setFragmentResult(
+                    requireArguments().getBoolean(ARG_VOICE) ? REQUEST_VOICE : REQUEST, result);
             dismiss();
             return;
         }
